@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { ActionResult } from '../hooks/useTrackerData';
 import type { ExerciseType, WorkoutExercise, WorkoutRoutine } from '../types/database';
+import { useLanguage } from '../lib/i18n';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
 interface WorkoutsPageProps {
@@ -51,6 +52,8 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
   onDeleteExercise,
   onReorderExercises,
 }) => {
+  const { t } = useLanguage();
+
   // Routine form
   const [routineFormOpen, setRoutineFormOpen] = useState(false);
   const [editingRoutine, setEditingRoutine] = useState<WorkoutRoutine | null>(null);
@@ -102,7 +105,7 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
     e.preventDefault();
     setRoutineError(null);
     if (!routineName.trim()) {
-      setRoutineError('أدخل اسم البرنامج التدريبي.');
+      setRoutineError(t.workouts.errRoutineName);
       return;
     }
     const res = editingRoutine
@@ -110,7 +113,7 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
       : await onCreateRoutine({ name: routineName, notes: routineNotes || null });
 
     if (res.ok) resetRoutineForm();
-    else setRoutineError(res.error ?? 'تعذر حفظ البرنامج.');
+    else setRoutineError(res.error ?? t.workouts.errSaveRoutine);
   };
 
   const resetExerciseForm = () => {
@@ -161,7 +164,7 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
     setExError(null);
     if (!exerciseRoutineId) return;
     if (!exName.trim()) {
-      setExError('أدخل اسم التمرين.');
+      setExError(t.workouts.errExerciseName);
       return;
     }
 
@@ -186,17 +189,15 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
       : await onCreateExercise({ routine_id: exerciseRoutineId, ...payload });
 
     if (res.ok) resetExerciseForm();
-    else setExError(res.error ?? 'تعذر حفظ التمرين.');
+    else setExError(res.error ?? t.workouts.errSaveExercise);
   };
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-12">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5 sm:pb-6">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.1] pb-5 sm:pb-6">
         <div>
-          <h1 className="text-2xl font-semibold text-[#f5f5f4] sm:text-3xl">البرامج التدريبية</h1>
-          <p className="mt-1.5 text-sm text-zinc-400">
-            أنشئ برامجك التدريبية وأدر تمارينك بكل سهولة.
-          </p>
+          <h1 className="text-2xl font-semibold text-[#f5f5f4] sm:text-3xl">{t.workouts.title}</h1>
+          <p className="mt-1.5 text-sm text-zinc-300">{t.workouts.subtitle}</p>
         </div>
 
         <button
@@ -208,7 +209,7 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
           className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-700 whitespace-nowrap shrink-0"
         >
           <Plus className="h-4 w-4" />
-          برنامج جديد
+          {t.workouts.newRoutine}
         </button>
       </header>
 
@@ -216,16 +217,16 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
         {routineFormOpen && (
           <form
             onSubmit={handleRoutineSubmit}
-            className="space-y-4 rounded-xl border border-white/[0.09] bg-[#101014]/88 p-4 backdrop-blur-lg sm:p-6"
+            className="space-y-4 rounded-xl border border-white/[0.12] bg-[#18181f]/90 p-4 backdrop-blur-lg sm:p-6"
           >
-            <div className="flex items-center justify-between border-b border-[#222228] pb-3">
+            <div className="flex items-center justify-between border-b border-white/[0.09] pb-3">
               <h2 className="text-base font-semibold text-white">
-                {editingRoutine ? 'تعديل البرنامج التدريبي' : 'برنامج تدريبي جديد'}
+                {editingRoutine ? t.workouts.editRoutine : t.workouts.newRoutineTitle}
               </h2>
               <button
                 type="button"
                 onClick={resetRoutineForm}
-                aria-label="إغلاق"
+                aria-label={t.common.close}
                 className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white"
               >
                 <X className="h-4 w-4" />
@@ -233,8 +234,8 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
             </div>
 
             <div>
-              <label htmlFor="routine-name" className="mb-1.5 block text-sm text-zinc-300">
-                اسم البرنامج
+              <label htmlFor="routine-name" className="mb-1.5 block text-sm text-zinc-200">
+                {t.workouts.routineName}
               </label>
               <input
                 id="routine-name"
@@ -242,22 +243,22 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
                 required
                 value={routineName}
                 onChange={(e) => setRoutineName(e.target.value)}
-                placeholder="مثال: يوم الصدر والكتف"
-                className="w-full rounded-lg border border-[#27272e] bg-[#080809] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-red-600 focus:outline-none"
+                placeholder={t.workouts.routineNamePlaceholder}
+                className="w-full rounded-lg border border-white/[0.12] bg-[#121217] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-red-600 focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="routine-notes" className="mb-1.5 block text-sm text-zinc-300">
-                ملاحظات (اختياري)
+              <label htmlFor="routine-notes" className="mb-1.5 block text-sm text-zinc-200">
+                {t.workouts.notesOptional}
               </label>
               <input
                 id="routine-notes"
                 type="text"
                 value={routineNotes}
                 onChange={(e) => setRoutineNotes(e.target.value)}
-                placeholder="ملاحظة قصيرة حول البرنامج"
-                className="w-full rounded-lg border border-[#27272e] bg-[#080809] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-red-600 focus:outline-none"
+                placeholder={t.workouts.routineNotesPlaceholder}
+                className="w-full rounded-lg border border-white/[0.12] bg-[#121217] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-red-600 focus:outline-none"
               />
             </div>
 
@@ -267,26 +268,26 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
               <button
                 type="button"
                 onClick={resetRoutineForm}
-                className="min-h-[40px] rounded-lg border border-[#27272e] px-4 text-sm text-zinc-300 hover:text-white"
+                className="min-h-[40px] rounded-lg border border-white/[0.12] px-4 text-sm text-zinc-200 hover:text-white"
               >
-                إلغاء
+                {t.common.cancel}
               </button>
               <button
                 type="submit"
                 className="min-h-[40px] rounded-lg bg-red-600 px-5 text-sm font-medium text-white hover:bg-red-700"
               >
-                {editingRoutine ? 'حفظ التعديل' : 'إنشاء البرنامج'}
+                {editingRoutine ? t.workouts.saveChanges : t.workouts.createRoutine}
               </button>
             </div>
           </form>
         )}
 
         {loading ? (
-          <div className="h-28 animate-pulse rounded-xl border border-white/[0.07] bg-[#0e0e12]/70 backdrop-blur-md" />
+          <div className="h-28 animate-pulse rounded-xl border border-white/[0.09] bg-[#18181f]/75 backdrop-blur-md" />
         ) : routines.length === 0 ? (
-          <div className="rounded-xl border border-white/[0.08] bg-[#0d0d11]/80 px-5 py-16 text-center backdrop-blur-md">
-            <p className="text-base font-medium text-zinc-200">لا توجد برامج تدريبية بعد.</p>
-            <p className="mt-2 text-sm text-zinc-500">أنشئ برنامجك الأول وأضف التمارين التي تناسبك.</p>
+          <div className="rounded-xl border border-white/[0.1] bg-[#18181f]/82 px-5 py-16 text-center backdrop-blur-md">
+            <p className="text-base font-medium text-zinc-100">{t.workouts.emptyTitle}</p>
+            <p className="mt-2 text-sm text-zinc-400">{t.workouts.emptyDesc}</p>
           </div>
         ) : (
           <div className="space-y-6">
@@ -297,17 +298,17 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
               return (
                 <section
                   key={routine.id}
-                  className="rounded-xl border border-white/[0.08] bg-[#0d0d11]/82 p-4 backdrop-blur-md sm:p-6"
+                  className="rounded-xl border border-white/[0.1] bg-[#18181f]/84 p-4 backdrop-blur-md sm:p-6"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.07] pb-4 sm:gap-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.09] pb-4 sm:gap-4">
                     <div className="min-w-0">
                       <h2 className="text-lg font-semibold text-white">{routine.name}</h2>
-                      <p className="mt-1 text-xs text-zinc-500">
-                        <span className="font-mono tabular-nums">{list.length}</span> تمارين
+                      <p className="mt-1 text-xs text-zinc-400">
+                        <span className="font-mono tabular-nums">{t.workouts.exercisesCount(list.length)}</span>
                         {routine.notes && (
                           <>
-                            <span className="mx-2 text-zinc-700">·</span>
-                            <span className="text-zinc-400">{routine.notes}</span>
+                            <span className="mx-2 text-zinc-600">·</span>
+                            <span className="text-zinc-300">{routine.notes}</span>
                           </>
                         )}
                       </p>
@@ -320,10 +321,10 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
                           resetExerciseForm();
                           setExerciseRoutineId(routine.id);
                         }}
-                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#27272e] px-3 text-xs font-medium text-zinc-200 hover:border-zinc-600 hover:text-white whitespace-nowrap"
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/[0.12] px-3 text-xs font-medium text-zinc-200 hover:border-zinc-500 hover:text-white whitespace-nowrap"
                       >
                         <Plus className="h-3.5 w-3.5" />
-                        إضافة تمرين
+                        {t.workouts.addExercise}
                       </button>
                       <button
                         type="button"
@@ -333,8 +334,8 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
                           setRoutineNotes(routine.notes ?? '');
                           setRoutineFormOpen(true);
                         }}
-                        aria-label="تعديل البرنامج"
-                        className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-800 hover:text-white"
+                        aria-label={t.workouts.editRoutineAria}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-300 hover:bg-zinc-800 hover:text-white"
                       >
                         <Pencil className="h-4 w-4" />
                       </button>
@@ -342,15 +343,15 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
                         type="button"
                         onClick={() =>
                           setConfirmState({
-                            title: 'حذف البرنامج التدريبي',
-                            description: `سيؤدي حذف "${routine.name}" إلى حذف جميع التمارين داخله.`,
+                            title: t.workouts.deleteRoutineTitle,
+                            description: t.workouts.deleteRoutineDesc(routine.name),
                             onConfirm: async () => {
                               await onDeleteRoutine(routine.id);
                             },
                           })
                         }
-                        aria-label="حذف البرنامج"
-                        className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-red-950/60 hover:text-red-400"
+                        aria-label={t.workouts.deleteRoutineAria}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-300 hover:bg-red-950/60 hover:text-red-400"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -361,16 +362,16 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
                   {isAddingHere && (
                     <form
                       onSubmit={handleExerciseSubmit}
-                      className="mt-5 space-y-4 rounded-xl border border-white/[0.09] bg-[#131318]/90 p-4 backdrop-blur-md sm:p-5"
+                      className="mt-5 space-y-4 rounded-xl border border-white/[0.11] bg-[#1e1e26]/92 p-4 backdrop-blur-md sm:p-5"
                     >
-                      <div className="flex items-center justify-between border-b border-[#222228] pb-2.5">
+                      <div className="flex items-center justify-between border-b border-white/[0.08] pb-2.5">
                         <h3 className="text-sm font-semibold text-white">
-                          {editingExercise ? 'تعديل التمرين' : 'إضافة تمرين جديد'}
+                          {editingExercise ? t.workouts.editExerciseTitle : t.workouts.newExerciseTitle}
                         </h3>
                         <button
                           type="button"
                           onClick={resetExerciseForm}
-                          aria-label="إغلاق"
+                          aria-label={t.common.close}
                           className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white"
                         >
                           <X className="h-4 w-4" />
@@ -379,37 +380,37 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
 
                       <div className="grid gap-4 sm:grid-cols-2">
                         <div>
-                          <label className="mb-1.5 block text-xs text-zinc-400">اسم التمرين</label>
+                          <label className="mb-1.5 block text-xs text-zinc-300">{t.workouts.exerciseName}</label>
                           <input
                             type="text"
                             required
                             value={exName}
                             onChange={(e) => setExName(e.target.value)}
-                            placeholder="مثال: ضغط الصدر"
-                            className="h-10 w-full rounded-lg border border-[#2c2c34] bg-[#080809] px-3 text-sm text-white placeholder:text-zinc-600 focus:border-red-600 focus:outline-none"
+                            placeholder={t.workouts.exerciseNamePlaceholder}
+                            className="h-10 w-full rounded-lg border border-white/[0.12] bg-[#121217] px-3 text-sm text-white placeholder:text-zinc-500 focus:border-red-600 focus:outline-none"
                           />
                         </div>
 
                         <div>
-                          <label className="mb-1.5 block text-xs text-zinc-400">نوع التمرين</label>
-                          <div className="flex rounded-lg border border-[#2c2c34] bg-[#080809] p-1">
+                          <label className="mb-1.5 block text-xs text-zinc-300">{t.workouts.exerciseType}</label>
+                          <div className="flex rounded-lg border border-white/[0.12] bg-[#121217] p-1">
                             <button
                               type="button"
                               onClick={() => setExType('reps')}
                               className={`flex-1 rounded-md py-1.5 text-xs font-medium transition-colors ${
-                                exType === 'reps' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-white'
+                                exType === 'reps' ? 'bg-red-600 text-white' : 'text-zinc-300 hover:text-white'
                               }`}
                             >
-                              تكرارات
+                              {t.workouts.reps}
                             </button>
                             <button
                               type="button"
                               onClick={() => setExType('timed')}
                               className={`flex-1 rounded-md py-1.5 text-xs font-medium transition-colors ${
-                                exType === 'timed' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-white'
+                                exType === 'timed' ? 'bg-red-600 text-white' : 'text-zinc-300 hover:text-white'
                               }`}
                             >
-                              مؤقت (زمن)
+                              {t.workouts.timed}
                             </button>
                           </div>
                         </div>
@@ -417,7 +418,7 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
 
                       <div className="grid gap-4 sm:grid-cols-3">
                         <div>
-                          <label className="mb-1.5 block text-xs text-zinc-400">عدد المجموعات</label>
+                          <label className="mb-1.5 block text-xs text-zinc-300">{t.workouts.setsCount}</label>
                           <input
                             type="number"
                             min={1}
@@ -425,40 +426,40 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
                             dir="ltr"
                             value={exSetsCount}
                             onChange={(e) => handleSetsCountChange(Number(e.target.value))}
-                            className="h-10 w-full rounded-lg border border-[#2c2c34] bg-[#080809] px-3 text-sm font-mono tabular-nums text-white focus:border-red-600 focus:outline-none"
+                            className="h-10 w-full rounded-lg border border-white/[0.12] bg-[#121217] px-3 text-sm font-mono tabular-nums text-white focus:border-red-600 focus:outline-none"
                           />
                         </div>
                         <div>
-                          <label className="mb-1.5 block text-xs text-zinc-400">الراحة بين المجموعات (ثانية)</label>
+                          <label className="mb-1.5 block text-xs text-zinc-300">{t.workouts.restBetweenSets}</label>
                           <input
                             type="number"
                             min={0}
                             dir="ltr"
                             value={exRestSets}
                             onChange={(e) => setExRestSets(e.target.value)}
-                            className="h-10 w-full rounded-lg border border-[#2c2c34] bg-[#080809] px-3 text-sm font-mono tabular-nums text-white focus:border-red-600 focus:outline-none"
+                            className="h-10 w-full rounded-lg border border-white/[0.12] bg-[#121217] px-3 text-sm font-mono tabular-nums text-white focus:border-red-600 focus:outline-none"
                           />
                         </div>
                         <div>
-                          <label className="mb-1.5 block text-xs text-zinc-400">الراحة بين التمارين (ثانية)</label>
+                          <label className="mb-1.5 block text-xs text-zinc-300">{t.workouts.restBetweenExercises}</label>
                           <input
                             type="number"
                             min={0}
                             dir="ltr"
                             value={exRestExercises}
                             onChange={(e) => setExRestExercises(e.target.value)}
-                            className="h-10 w-full rounded-lg border border-[#2c2c34] bg-[#080809] px-3 text-sm font-mono tabular-nums text-white focus:border-red-600 focus:outline-none"
+                            className="h-10 w-full rounded-lg border border-white/[0.12] bg-[#121217] px-3 text-sm font-mono tabular-nums text-white focus:border-red-600 focus:outline-none"
                           />
                         </div>
                       </div>
 
                       {exType === 'reps' ? (
                         <div>
-                          <p className="mb-2 text-xs text-zinc-400">التكرارات المستهدفة لكل مجموعة</p>
+                          <p className="mb-2 text-xs text-zinc-300">{t.workouts.targetRepsTitle}</p>
                           <div className="grid grid-cols-2 gap-2.5 min-[420px]:grid-cols-3 sm:grid-cols-6">
                             {exRepsList.slice(0, exSetsCount).map((val, idx) => (
                               <div key={idx}>
-                                <label className="mb-1 block text-[11px] text-zinc-500">مجموعة {idx + 1}</label>
+                                <label className="mb-1 block text-[11px] text-zinc-400">{t.workouts.setLabel(idx + 1)}</label>
                                 <input
                                   type="number"
                                   min={1}
@@ -469,7 +470,7 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
                                     next[idx] = e.target.value;
                                     setExRepsList(next);
                                   }}
-                                  className="h-9 w-full rounded-lg border border-[#2c2c34] bg-[#080809] px-2 text-center text-sm font-mono tabular-nums text-white focus:border-red-600 focus:outline-none"
+                                  className="h-9 w-full rounded-lg border border-white/[0.12] bg-[#121217] px-2 text-center text-sm font-mono tabular-nums text-white focus:border-red-600 focus:outline-none"
                                 />
                               </div>
                             ))}
@@ -477,26 +478,26 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
                         </div>
                       ) : (
                         <div className="max-w-xs">
-                          <label className="mb-1.5 block text-xs text-zinc-400">مدة كل مجموعة (ثانية)</label>
+                          <label className="mb-1.5 block text-xs text-zinc-300">{t.workouts.durationPerSet}</label>
                           <input
                             type="number"
                             min={1}
                             dir="ltr"
                             value={exDuration}
                             onChange={(e) => setExDuration(e.target.value)}
-                            className="h-10 w-full rounded-lg border border-[#2c2c34] bg-[#080809] px-3 text-sm font-mono tabular-nums text-white focus:border-red-600 focus:outline-none"
+                            className="h-10 w-full rounded-lg border border-white/[0.12] bg-[#121217] px-3 text-sm font-mono tabular-nums text-white focus:border-red-600 focus:outline-none"
                           />
                         </div>
                       )}
 
                       <div>
-                        <label className="mb-1.5 block text-xs text-zinc-400">ملاحظات (اختياري)</label>
+                        <label className="mb-1.5 block text-xs text-zinc-300">{t.workouts.notesOptional}</label>
                         <input
                           type="text"
                           value={exNotes}
                           onChange={(e) => setExNotes(e.target.value)}
-                          placeholder="تعليمات الأداء أو الوزن..."
-                          className="w-full rounded-lg border border-[#2c2c34] bg-[#080809] px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:border-red-600 focus:outline-none"
+                          placeholder={t.workouts.exerciseNotesPlaceholder}
+                          className="w-full rounded-lg border border-white/[0.12] bg-[#121217] px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-red-600 focus:outline-none"
                         />
                       </div>
 
@@ -506,15 +507,15 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
                         <button
                           type="button"
                           onClick={resetExerciseForm}
-                          className="min-h-[38px] rounded-lg border border-[#2c2c34] px-4 text-xs text-zinc-300 hover:text-white"
+                          className="min-h-[38px] rounded-lg border border-white/[0.12] px-4 text-xs text-zinc-200 hover:text-white"
                         >
-                          إلغاء
+                          {t.common.cancel}
                         </button>
                         <button
                           type="submit"
                           className="min-h-[38px] rounded-lg bg-red-600 px-4 text-xs font-medium text-white hover:bg-red-700"
                         >
-                          {editingExercise ? 'حفظ التعديل' : 'حفظ التمرين'}
+                          {editingExercise ? t.workouts.saveChanges : t.workouts.saveExercise}
                         </button>
                       </div>
                     </form>
@@ -522,36 +523,36 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
 
                   {/* Exercise List */}
                   {list.length === 0 ? (
-                    <p className="pt-5 text-sm text-zinc-500">لا توجد تمارين في هذا البرنامج بعد.</p>
+                    <p className="pt-5 text-sm text-zinc-400">{t.workouts.emptyExercises}</p>
                   ) : (
-                    <ul className="mt-4 divide-y divide-white/[0.06]">
+                    <ul className="mt-4 divide-y divide-white/[0.08]">
                       {list.map((ex, idx) => (
                         <li key={ex.id} className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between">
                           <div className="min-w-0 flex-1">
                             <p className="text-sm font-medium text-zinc-100">
-                              <span className="ml-2 font-mono text-xs tabular-nums text-zinc-500">{idx + 1}.</span>
+                              <span className="me-2 font-mono text-xs tabular-nums text-zinc-400">{idx + 1}.</span>
                               {ex.name}
                             </p>
-                            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
-                              <span className="font-mono tabular-nums">{ex.sets_count} مجموعات</span>
+                            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+                              <span className="font-mono tabular-nums">{t.workouts.setsSummary(ex.sets_count)}</span>
                               <span aria-hidden="true">·</span>
                               {ex.exercise_type === 'reps' ? (
                                 <span className="font-mono tabular-nums">
-                                  التكرارات: {(ex.target_reps ?? []).slice(0, ex.sets_count).join(' / ')}
+                                  {t.workouts.repsSummary((ex.target_reps ?? []).slice(0, ex.sets_count).join(' / '))}
                                 </span>
                               ) : (
                                 <span className="font-mono tabular-nums">
-                                  المدة: {ex.duration_seconds ?? 30} ث
+                                  {t.workouts.durationSummary(ex.duration_seconds ?? 30)}
                                 </span>
                               )}
                               <span aria-hidden="true">·</span>
                               <span className="font-mono tabular-nums">
-                                راحة: {ex.rest_between_sets_seconds}ث / {ex.rest_between_exercises_seconds}ث
+                                {t.workouts.restSummary(ex.rest_between_sets_seconds, ex.rest_between_exercises_seconds)}
                               </span>
                               {ex.notes && (
                                 <>
                                   <span aria-hidden="true">·</span>
-                                  <span className="text-zinc-400">{ex.notes}</span>
+                                  <span className="text-zinc-300">{ex.notes}</span>
                                 </>
                               )}
                             </div>
@@ -562,8 +563,8 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
                               type="button"
                               disabled={idx === 0}
                               onClick={() => void onReorderExercises(routine.id, ex.id, 'up')}
-                              aria-label="تحريك لأعلى"
-                              className="flex h-8 w-8 items-center justify-center rounded text-zinc-400 hover:bg-zinc-800 hover:text-white disabled:opacity-25"
+                              aria-label={t.workouts.moveUp}
+                              className="flex h-8 w-8 items-center justify-center rounded text-zinc-300 hover:bg-zinc-800 hover:text-white disabled:opacity-25"
                             >
                               <ArrowUp className="h-3.5 w-3.5" />
                             </button>
@@ -571,16 +572,16 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
                               type="button"
                               disabled={idx === list.length - 1}
                               onClick={() => void onReorderExercises(routine.id, ex.id, 'down')}
-                              aria-label="تحريك لأسفل"
-                              className="flex h-8 w-8 items-center justify-center rounded text-zinc-400 hover:bg-zinc-800 hover:text-white disabled:opacity-25"
+                              aria-label={t.workouts.moveDown}
+                              className="flex h-8 w-8 items-center justify-center rounded text-zinc-300 hover:bg-zinc-800 hover:text-white disabled:opacity-25"
                             >
                               <ArrowDown className="h-3.5 w-3.5" />
                             </button>
                             <button
                               type="button"
                               onClick={() => openEditExercise(ex)}
-                              aria-label={`تعديل ${ex.name}`}
-                              className="flex h-8 w-8 items-center justify-center rounded text-zinc-400 hover:bg-zinc-800 hover:text-white"
+                              aria-label={t.workouts.editAria(ex.name)}
+                              className="flex h-8 w-8 items-center justify-center rounded text-zinc-300 hover:bg-zinc-800 hover:text-white"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
@@ -588,15 +589,15 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
                               type="button"
                               onClick={() =>
                                 setConfirmState({
-                                  title: 'حذف التمرين',
-                                  description: `هل تريد حذف "${ex.name}" من هذا البرنامج؟`,
+                                  title: t.workouts.deleteExerciseTitle,
+                                  description: t.workouts.deleteExerciseDesc(ex.name),
                                   onConfirm: async () => {
                                     await onDeleteExercise(ex.id);
                                   },
                                 })
                               }
-                              aria-label={`حذف ${ex.name}`}
-                              className="flex h-8 w-8 items-center justify-center rounded text-zinc-400 hover:bg-red-950/60 hover:text-red-400"
+                              aria-label={t.workouts.deleteAria(ex.name)}
+                              className="flex h-8 w-8 items-center justify-center rounded text-zinc-300 hover:bg-red-950/60 hover:text-red-400"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>

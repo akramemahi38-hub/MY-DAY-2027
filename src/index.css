@@ -6,17 +6,17 @@
   --font-display: "Urbanist", "Cairo", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 
-  --color-obsidian: #080809;
-  --color-carbon: #111114;
-  --color-graphite: #18181d;
-  --color-hairline: #222228;
+  --color-obsidian: #141418;
+  --color-carbon: #1b1b22;
+  --color-graphite: #22222b;
+  --color-hairline: #2e2e38;
   --color-crimson: #dc2626;
   --color-crimson-hover: #b91c1c;
 }
 
 @layer base {
   html {
-    background-color: #080809;
+    background-color: #141418;
     color: #f5f5f4;
     font-family: var(--font-arabic);
     color-scheme: dark;
@@ -25,7 +25,7 @@
   }
 
   body {
-    background-color: #080809;
+    background-color: #141418;
     color: #f5f5f4;
     min-height: 100dvh;
     max-width: 100%;
@@ -39,7 +39,7 @@
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: #080809;
+    background: #141418;
   }
   ::-webkit-scrollbar-thumb {
     background: #27272e;

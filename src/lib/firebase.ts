@@ -8,6 +8,7 @@ import {
 } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore, type Firestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { getSavedLanguage } from './i18n';
 
 let appInstance: FirebaseApp | null = null;
 let authInstance: Auth | null = null;
@@ -15,6 +16,7 @@ let dbInstance: Firestore | null = null;
 let initError: string | null = null;
 
 try {
+  const savedLang = getSavedLanguage();
   const requiredKeys: Array<keyof typeof firebaseConfig> = [
     'apiKey',
     'authDomain',
@@ -23,7 +25,11 @@ try {
   ];
   const missing = requiredKeys.filter((k) => !firebaseConfig?.[k]);
   if (missing.length > 0) {
-    throw new Error(`إعداد Firebase غير مكتمل. الحقول المفقودة: ${missing.join(', ')}`);
+    throw new Error(
+      savedLang === 'en'
+        ? `Incomplete Firebase configuration. Missing fields: ${missing.join(', ')}`
+        : `إعداد Firebase غير مكتمل. الحقول المفقودة: ${missing.join(', ')}`
+    );
   }
 
   appInstance = initializeApp(firebaseConfig);
@@ -35,8 +41,13 @@ try {
     ? getFirestore(appInstance, firebaseConfig.firestoreDatabaseId)
     : getFirestore(appInstance);
 } catch (err) {
+  const savedLang = getSavedLanguage();
   initError =
-    err instanceof Error ? err.message : 'تعذر تهيئة Firebase. تحقق من الإعدادات.';
+    err instanceof Error
+      ? err.message
+      : savedLang === 'en'
+        ? 'Failed to initialize Firebase. Please check your configuration.'
+        : 'تعذر تهيئة Firebase. تحقق من الإعدادات.';
   console.error('Firebase initialization failed:', initError);
 }
 

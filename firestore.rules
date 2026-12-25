@@ -27,6 +27,22 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function pad2(n) {
+      return n < 10 ? '0' + string(n) : string(n);
+    }
+
+    // Africa/Casablanca is permanently UTC+0 (GMT) effective 2026-09-20.
+    // All date restrictions compare against trusted Firestore server time (request.time).
+    function serverCasablancaDate(ts) {
+      return string(ts.year()) + '-' + pad2(ts.month()) + '-' + pad2(ts.day());
+    }
+
+    function isTodayInCasablanca(dateStr) {
+      return dateStr is string
+        && dateStr.size() == 10
+        && dateStr == serverCasablancaDate(request.time);
+    }
+
     function isOptString(data, key, maxLen) {
       return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
     }
@@ -49,8 +65,8 @@ service cloud.firestore {
     }
 
     function isValidHabit(data) {
-      return data.keys().hasAll(['name', 'frequency', 'days_of_week', 'reminder_enabled', 'archived', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['name', 'frequency', 'days_of_week', 'reminder_enabled', 'reminder_time', 'archived', 'createdAt', 'updatedAt'])
+      return data.keys().hasAll(['name', 'frequency', 'days_of_week', 'reminder_enabled', 'archived', 'action_date', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'frequency', 'days_of_week', 'reminder_enabled', 'reminder_time', 'archived', 'action_date', 'createdAt', 'updatedAt'])
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
         && data.frequency is string && data.frequency in ['daily', 'custom']
         && data.days_of_week is list && data.days_of_week.size() >= 1 && data.days_of_week.size() <= 7
@@ -58,6 +74,7 @@ service cloud.firestore {
         && data.reminder_enabled is bool
         && isOptString(data, 'reminder_time', 8)
         && data.archived is bool
+        && data.action_date is string && data.action_date.size() == 10 && data.action_date.matches('^\\d{4}-\\d{2}-\\d{2}$')
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -186,7 +203,23 @@ service cloud.firestore {
       allow delete: if isOwner(userId) && isValidId(userId);
 
       // -----------------------------------------------------------------------
-      // HABITS
+      // SERVER CLOCK SENTINEL (trusted serverTimestamp sync in Africa/Casablanca)
+      // -----------------------------------------------------------------------
+      match /meta/{metaId} {
+        allow get: if isOwner(userId) && metaId == 'clock';
+        allow list: if false;
+
+        allow create, update: if isOwner(userId)
+          && metaId == 'clock'
+          && incoming().keys().hasAll(['now'])
+          && incoming().keys().hasOnly(['now'])
+          && incoming().now == request.time;
+
+        allow delete: if false;
+      }
+
+      // -----------------------------------------------------------------------
+      // HABITS (mutations strictly restricted to current Africa/Casablanca day)
       // -----------------------------------------------------------------------
       match /habits/{habitId} {
         allow get: if isOwner(userId) && isValidId(habitId);
@@ -195,21 +228,24 @@ service cloud.firestore {
         allow create: if isOwner(userId)
           && isValidId(habitId)
           && isValidHabit(incoming())
+          && isTodayInCasablanca(incoming().action_date)
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time;
 
         allow update: if isOwner(userId)
           && isValidId(habitId)
           && isValidHabit(incoming())
+          && isTodayInCasablanca(incoming().action_date)
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'frequency', 'days_of_week', 'reminder_enabled', 'reminder_time', 'archived', 'updatedAt']);
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'frequency', 'days_of_week', 'reminder_enabled', 'reminder_time', 'archived', 'action_date', 'updatedAt']);
 
-        allow delete: if isOwner(userId) && isValidId(habitId);
+        // Preserve historical records: habits are archived (archived: true) instead of hard-deleted
+        allow delete: if false;
       }
 
       // -----------------------------------------------------------------------
-      // HABIT COMPLETIONS
+      // HABIT COMPLETIONS (past and future days strictly read-only)
       // -----------------------------------------------------------------------
       match /habit_completions/{completionId} {
         allow get: if isOwner(userId) && isValidId(completionId);
@@ -218,11 +254,15 @@ service cloud.firestore {
         allow create: if isOwner(userId)
           && isValidId(completionId)
           && isValidHabitCompletion(incoming())
+          && isTodayInCasablanca(incoming().completed_date)
           && incoming().createdAt == request.time
           && exists(/databases/$(database)/documents/users/$(userId)/habits/$(incoming().habit_id));
 
         allow update: if false;
-        allow delete: if isOwner(userId) && isValidId(completionId);
+
+        allow delete: if isOwner(userId)
+          && isValidId(completionId)
+          && isTodayInCasablanca(existing().completed_date);
       }
 
       // -----------------------------------------------------------------------

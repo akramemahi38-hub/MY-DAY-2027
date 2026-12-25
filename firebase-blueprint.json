@@ -26,10 +26,11 @@
         "reminder_enabled": { "type": "boolean" },
         "reminder_time": { "type": "string", "maxLength": 8 },
         "archived": { "type": "boolean" },
+        "action_date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["name", "frequency", "days_of_week", "reminder_enabled", "archived", "createdAt", "updatedAt"]
+      "required": ["name", "frequency", "days_of_week", "reminder_enabled", "archived", "action_date", "createdAt", "updatedAt"]
     },
     "HabitCompletion": {
       "title": "HabitCompletion",
@@ -155,6 +156,15 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["token", "createdAt", "updatedAt"]
+    },
+    "ServerClock": {
+      "title": "ServerClock",
+      "description": "Trusted Firestore serverTimestamp sentinel used to synchronize Africa/Casablanca current date.",
+      "type": "object",
+      "properties": {
+        "now": { "type": "string", "format": "date-time" }
+      },
+      "required": ["now"]
     }
   },
   "firestore": {
@@ -193,6 +203,10 @@
     "/users/{userId}/fcm_tokens/{tokenId}": {
       "schema": { "$ref": "#/entities/FcmToken" },
       "description": "Registered FCM Web Push tokens per user device."
+    },
+    "/users/{userId}/meta/{metaId}": {
+      "schema": { "$ref": "#/entities/ServerClock" },
+      "description": "Owner-only trusted server clock document (metaId == 'clock')."
     }
   }
 }

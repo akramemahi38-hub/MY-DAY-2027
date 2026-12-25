@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { AlertCircle, ArrowRight, CheckCircle2, Eye, EyeOff, Loader2, LogOut } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, Loader2, LogOut } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import type { AuthActionResult } from '../hooks/useFirebaseAuth';
+import { useLanguage } from '../lib/i18n';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
 
 interface AuthPageProps {
   user: User | null;
@@ -30,6 +32,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   onResetPassword,
   onSignOut,
 }) => {
+  const { isRtl, t } = useLanguage();
+  const BackArrow = isRtl ? ArrowRight : ArrowLeft;
+
   const [mode, setMode] = useState<AuthMode>('login');
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -63,7 +68,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     try {
       const res = await onSignInGoogle();
       if (!res.ok) {
-        setError(res.error ?? 'تعذر تسجيل الدخول عبر Google.');
+        setError(res.error ?? t.auth.errGoogleFailed);
       } else if (!res.redirecting) {
         onBackHome();
       }
@@ -79,7 +84,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
     const cleanEmail = email.trim();
     if (!cleanEmail) {
-      setError('يرجى إدخال البريد الإلكتروني.');
+      setError(t.auth.errEnterEmail);
       return;
     }
 
@@ -87,8 +92,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       setSubmitting(true);
       try {
         const res = await onResetPassword(cleanEmail);
-        if (!res.ok) setError(res.error ?? 'تعذر إرسال رابط استعادة كلمة المرور.');
-        else setNotice('تم إرسال رابط استعادة كلمة المرور إلى بريدك الإلكتروني.');
+        if (!res.ok) setError(res.error ?? t.auth.errResetFailed);
+        else setNotice(t.auth.noticeResetSent);
       } finally {
         setSubmitting(false);
       }
@@ -97,22 +102,22 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
     if (mode === 'signup') {
       if (!displayName.trim()) {
-        setError('يرجى إدخال اسمك.');
+        setError(t.auth.errEnterName);
         return;
       }
       if (password.length < 6) {
-        setError('يجب أن تتكون كلمة المرور من 6 أحرف على الأقل.');
+        setError(t.auth.errWeakPassword);
         return;
       }
       if (password !== confirmPassword) {
-        setError('كلمتا المرور غير متطابقتين.');
+        setError(t.auth.errPasswordMismatch);
         return;
       }
       setSubmitting(true);
       try {
         const res = await onSignUpEmail(displayName, cleanEmail, password);
         if (!res.ok) {
-          setError(res.error ?? 'تعذر إنشاء الحساب.');
+          setError(res.error ?? t.auth.errSignupFailed);
         } else {
           setDisplayName('');
           setEmail('');
@@ -127,7 +132,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     }
 
     if (!password) {
-      setError('يرجى إدخال كلمة المرور.');
+      setError(t.auth.errEnterPassword);
       return;
     }
 
@@ -135,7 +140,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     try {
       const res = await onSignInEmail(cleanEmail, password);
       if (!res.ok) {
-        setError(res.error ?? 'تعذر تسجيل الدخول.');
+        setError(res.error ?? t.auth.errLoginFailed);
       } else {
         setPassword('');
         onBackHome();
@@ -154,24 +159,27 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   }
 
   const providerLabel = user?.providerData?.some((p) => p.providerId === 'google.com')
-    ? 'حساب Google'
-    : 'البريد الإلكتروني وكلمة المرور';
+    ? t.auth.providerGoogle
+    : t.auth.providerEmail;
 
   return (
     <section className="relative flex min-h-[calc(100dvh-3.5rem)] w-full flex-col items-center justify-center px-4 py-8 sm:px-6 sm:py-12 lg:min-h-dvh">
       <div className="relative w-full max-w-md">
-        {user && (
-          <button
-            type="button"
-            onClick={onBackHome}
-            className="mb-5 inline-flex min-h-[40px] items-center gap-2 text-sm text-zinc-300 transition-colors hover:text-white"
-          >
-            <ArrowRight className="h-4 w-4" />
-            العودة إلى الرئيسية
-          </button>
-        )}
+        <div className={`mb-5 flex items-center gap-3 ${user ? 'justify-between' : 'justify-end'}`}>
+          {user && (
+            <button
+              type="button"
+              onClick={onBackHome}
+              className="inline-flex min-h-[40px] items-center gap-2 text-sm text-zinc-200 transition-colors hover:text-white"
+            >
+              <BackArrow className="h-4 w-4" />
+              {t.auth.backHome}
+            </button>
+          )}
+          <LanguageSwitcher />
+        </div>
 
-        <div className="rounded-2xl border border-white/[0.1] bg-[#0d0d11]/82 p-5 backdrop-blur-xl shadow-[0_24px_80px_rgba(0,0,0,0.68)] sm:p-8">
+        <div className="rounded-2xl border border-white/[0.12] bg-[#18181f]/86 p-5 backdrop-blur-xl shadow-[0_24px_80px_rgba(0,0,0,0.52)] sm:p-8">
           <div className="text-center">
             <p
               dir="ltr"
@@ -181,33 +189,33 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             </p>
             <h1 className="mt-4 text-xl font-semibold text-white">
               {user
-                ? 'حسابك مسجل حالياً'
+                ? t.auth.signedInTitle
                 : mode === 'login'
-                ? 'تسجيل الدخول'
+                ? t.auth.loginTitle
                 : mode === 'signup'
-                ? 'إنشاء حساب جديد'
-                : 'استعادة كلمة المرور'}
+                ? t.auth.signupTitle
+                : t.auth.resetTitle}
             </h1>
-            <p className="mt-1.5 text-sm text-zinc-400">
+            <p className="mt-1.5 text-sm text-zinc-300">
               {user
-                ? `متصل عبر ${providerLabel}`
+                ? t.auth.connectedVia(providerLabel)
                 : mode === 'login'
-                ? 'ادخل ببريدك الإلكتروني وكلمة المرور.'
+                ? t.auth.loginSubtitle
                 : mode === 'signup'
-                ? 'أنشئ حسابك الشخصي للبدء.'
-                : 'أدخل بريدك الإلكتروني لإرسال رابط إعادة التعيين.'}
+                ? t.auth.signupSubtitle
+                : t.auth.resetSubtitle}
             </p>
           </div>
 
           {user ? (
             <div className="mt-7 space-y-5">
-              <div className="flex items-center gap-3.5 rounded-xl border border-white/[0.08] bg-[#141418]/90 p-4">
+              <div className="flex items-center gap-3.5 rounded-xl border border-white/[0.1] bg-[#1e1e26]/90 p-4">
                 {user.photoURL ? (
                   <img
                     src={user.photoURL}
-                    alt={user.displayName ?? 'صورة الحساب'}
+                    alt={user.displayName ?? t.auth.profileAlt}
                     referrerPolicy="no-referrer"
-                    className="h-12 w-12 shrink-0 rounded-full border border-white/[0.12] object-cover"
+                    className="h-12 w-12 shrink-0 rounded-full border border-white/[0.14] object-cover"
                   />
                 ) : (
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-red-600/20 text-base font-semibold text-red-400">
@@ -218,7 +226,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   {user.displayName && (
                     <p className="truncate text-sm font-semibold text-white">{user.displayName}</p>
                   )}
-                  <p className="truncate text-xs text-zinc-400" dir="ltr">
+                  <p className="truncate text-xs text-zinc-300" dir="ltr">
                     {user.email}
                   </p>
                 </div>
@@ -227,34 +235,34 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               <button
                 type="button"
                 onClick={() => void onSignOut()}
-                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-red-900/60 bg-[#1a0b0d]/90 px-4 text-sm font-medium text-red-200 transition-colors hover:bg-red-950/70"
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-red-900/60 bg-[#241316]/90 px-4 text-sm font-medium text-red-200 transition-colors hover:bg-red-950/70"
               >
                 <LogOut className="h-4 w-4" />
-                تسجيل الخروج
+                {t.nav.signOut}
               </button>
             </div>
           ) : (
             <div className="mt-7 space-y-5">
               {/* Mode Toggle */}
               {mode !== 'reset' && (
-                <div className="flex rounded-lg border border-white/[0.08] bg-[#080809]/80 p-1">
+                <div className="flex rounded-lg border border-white/[0.1] bg-[#121217]/85 p-1">
                   <button
                     type="button"
                     onClick={() => switchMode('login')}
                     className={`min-h-[40px] flex-1 rounded-md text-sm font-medium transition-colors ${
-                      mode === 'login' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-white'
+                      mode === 'login' ? 'bg-red-600 text-white' : 'text-zinc-300 hover:text-white'
                     }`}
                   >
-                    تسجيل الدخول
+                    {t.auth.loginTab}
                   </button>
                   <button
                     type="button"
                     onClick={() => switchMode('signup')}
                     className={`min-h-[40px] flex-1 rounded-md text-sm font-medium transition-colors ${
-                      mode === 'signup' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-white'
+                      mode === 'signup' ? 'bg-red-600 text-white' : 'text-zinc-300 hover:text-white'
                     }`}
                   >
-                    إنشاء حساب
+                    {t.auth.signupTab}
                   </button>
                 </div>
               )}
@@ -263,8 +271,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               <form onSubmit={handleSubmit} className="space-y-4" noValidate>
                 {mode === 'signup' && (
                   <div>
-                    <label htmlFor="fb-name" className="mb-1.5 block text-sm text-zinc-300">
-                      الاسم
+                    <label htmlFor="fb-name" className="mb-1.5 block text-sm text-zinc-200">
+                      {t.auth.nameLabel}
                     </label>
                     <input
                       id="fb-name"
@@ -275,15 +283,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                       maxLength={120}
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
-                      placeholder="اسمك الكامل"
-                      className="h-11 w-full rounded-lg border border-white/[0.1] bg-[#080809]/90 px-3.5 text-sm text-white placeholder:text-zinc-600 focus:border-red-600 focus:outline-none"
+                      placeholder={t.auth.namePlaceholder}
+                      className="h-11 w-full rounded-lg border border-white/[0.12] bg-[#121217]/90 px-3.5 text-sm text-white placeholder:text-zinc-500 focus:border-red-600 focus:outline-none"
                     />
                   </div>
                 )}
 
                 <div>
-                  <label htmlFor="fb-email" className="mb-1.5 block text-sm text-zinc-300">
-                    البريد الإلكتروني
+                  <label htmlFor="fb-email" className="mb-1.5 block text-sm text-zinc-200">
+                    {t.auth.emailLabel}
                   </label>
                   <input
                     id="fb-email"
@@ -296,23 +304,23 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@example.com"
-                    className="h-11 w-full rounded-lg border border-white/[0.1] bg-[#080809]/90 px-3.5 text-sm text-white placeholder:text-zinc-600 focus:border-red-600 focus:outline-none"
+                    className="h-11 w-full rounded-lg border border-white/[0.12] bg-[#121217]/90 px-3.5 text-sm text-white placeholder:text-zinc-500 focus:border-red-600 focus:outline-none"
                   />
                 </div>
 
                 {mode !== 'reset' && (
                   <div>
                     <div className="mb-1.5 flex items-center justify-between">
-                      <label htmlFor="fb-password" className="text-sm text-zinc-300">
-                        كلمة المرور
+                      <label htmlFor="fb-password" className="text-sm text-zinc-200">
+                        {t.auth.passwordLabel}
                       </label>
                       {mode === 'login' && (
                         <button
                           type="button"
                           onClick={() => switchMode('reset')}
-                          className="text-xs text-zinc-400 transition-colors hover:text-red-400"
+                          className="text-xs text-zinc-300 transition-colors hover:text-red-400"
                         >
-                          نسيت كلمة المرور؟
+                          {t.auth.forgotPassword}
                         </button>
                       )}
                     </div>
@@ -328,12 +336,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="h-11 w-full rounded-lg border border-white/[0.1] bg-[#080809]/90 pl-3.5 pr-11 text-sm text-white placeholder:text-zinc-600 focus:border-red-600 focus:outline-none"
+                        className="h-11 w-full rounded-lg border border-white/[0.12] bg-[#121217]/90 pl-3.5 pr-11 text-sm text-white placeholder:text-zinc-500 focus:border-red-600 focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword((prev) => !prev)}
-                        aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                        aria-label={showPassword ? t.auth.hidePassword : t.auth.showPassword}
                         className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-zinc-400 transition-colors hover:text-white"
                       >
                         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -344,8 +352,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
                 {mode === 'signup' && (
                   <div>
-                    <label htmlFor="fb-confirm" className="mb-1.5 block text-sm text-zinc-300">
-                      تأكيد كلمة المرور
+                    <label htmlFor="fb-confirm" className="mb-1.5 block text-sm text-zinc-200">
+                      {t.auth.confirmPasswordLabel}
                     </label>
                     <div className="relative">
                       <input
@@ -359,12 +367,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="h-11 w-full rounded-lg border border-white/[0.1] bg-[#080809]/90 pl-3.5 pr-11 text-sm text-white placeholder:text-zinc-600 focus:border-red-600 focus:outline-none"
+                        className="h-11 w-full rounded-lg border border-white/[0.12] bg-[#121217]/90 pl-3.5 pr-11 text-sm text-white placeholder:text-zinc-500 focus:border-red-600 focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={() => setShowConfirmPassword((prev) => !prev)}
-                        aria-label={showConfirmPassword ? 'إخفاء تأكيد كلمة المرور' : 'إظهار تأكيد كلمة المرور'}
+                        aria-label={showConfirmPassword ? t.auth.hideConfirmPassword : t.auth.showConfirmPassword}
                         className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-zinc-400 transition-colors hover:text-white"
                       >
                         {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -376,7 +384,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 {activeError && (
                   <div
                     role="alert"
-                    className="flex items-start gap-2 rounded-lg border border-red-900/60 bg-[#1a0b0d]/90 px-3.5 py-2.5 text-xs leading-relaxed text-red-200"
+                    className="flex items-start gap-2 rounded-lg border border-red-900/60 bg-[#241316]/90 px-3.5 py-2.5 text-xs leading-relaxed text-red-200"
                   >
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
                     <span>{activeError}</span>
@@ -386,7 +394,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 {notice && (
                   <div
                     role="status"
-                    className="flex items-start gap-2 rounded-lg border border-white/[0.12] bg-zinc-900/90 px-3.5 py-2.5 text-xs leading-relaxed text-zinc-200"
+                    className="flex items-start gap-2 rounded-lg border border-white/[0.14] bg-zinc-800/90 px-3.5 py-2.5 text-xs leading-relaxed text-zinc-100"
                   >
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
                     <span>{notice}</span>
@@ -401,24 +409,24 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                   {mode === 'login'
                     ? submitting
-                      ? 'جاري تسجيل الدخول...'
-                      : 'تسجيل الدخول'
+                      ? t.auth.loggingIn
+                      : t.auth.submitLogin
                     : mode === 'signup'
                     ? submitting
-                      ? 'جاري إنشاء الحساب...'
-                      : 'إنشاء الحساب'
+                      ? t.auth.creatingAccount
+                      : t.auth.submitSignup
                     : submitting
-                    ? 'جاري الإرسال...'
-                    : 'إرسال رابط الاستعادة'}
+                    ? t.auth.sending
+                    : t.auth.submitReset}
                 </button>
 
                 {mode === 'reset' && (
                   <button
                     type="button"
                     onClick={() => switchMode('login')}
-                    className="w-full py-1 text-center text-xs text-zinc-400 hover:text-white"
+                    className="w-full py-1 text-center text-xs text-zinc-300 hover:text-white"
                   >
-                    العودة لتسجيل الدخول
+                    {t.auth.backToLogin}
                   </button>
                 )}
               </form>
@@ -426,17 +434,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               {/* Separate Google Sign-In Option (explicitly below Email/Password) */}
               {mode !== 'reset' && (
                 <>
-                  <div className="flex items-center gap-3 text-xs text-zinc-500">
-                    <span className="h-px flex-1 bg-white/[0.08]" />
-                    <span>أو</span>
-                    <span className="h-px flex-1 bg-white/[0.08]" />
+                  <div className="flex items-center gap-3 text-xs text-zinc-400">
+                    <span className="h-px flex-1 bg-white/[0.1]" />
+                    <span>{t.auth.or}</span>
+                    <span className="h-px flex-1 bg-white/[0.1]" />
                   </div>
 
                   <button
                     type="button"
                     disabled={googleSubmitting || submitting}
                     onClick={() => void handleGoogle()}
-                    className="flex min-h-[46px] w-full items-center justify-center gap-3 rounded-lg border border-white/[0.1] bg-[#16161b]/85 px-4 text-sm font-medium text-zinc-100 transition-colors hover:border-white/[0.22] hover:bg-[#1e1e24] disabled:opacity-60"
+                    className="flex min-h-[46px] w-full items-center justify-center gap-3 rounded-lg border border-white/[0.12] bg-[#202028]/90 px-4 text-sm font-medium text-zinc-100 transition-colors hover:border-white/[0.24] hover:bg-[#282832] disabled:opacity-60"
                   >
                     {googleSubmitting ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -460,7 +468,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                         />
                       </svg>
                     )}
-                    <span>{googleSubmitting ? 'جاري فتح Google...' : 'المتابعة بحساب Google'}</span>
+                    <span>{googleSubmitting ? t.auth.openingGoogle : t.auth.continueWithGoogle}</span>
                   </button>
                 </>
               )}

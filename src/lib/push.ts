@@ -1,5 +1,6 @@
 import { deleteToken, getMessaging, getToken, isSupported as isFcmSupported } from 'firebase/messaging';
 import { getApp } from 'firebase/app';
+import { TRANSLATIONS, type Language } from './i18n';
 
 const FIREBASE_VAPID_KEY = (import.meta.env.VITE_FIREBASE_VAPID_KEY as string | undefined)?.trim() ?? '';
 
@@ -30,32 +31,32 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
   }
 }
 
-export async function subscribeToFcm(): Promise<{ token: string | null; error: string | null }> {
+export async function subscribeToFcm(lang: Language = 'ar'): Promise<{ token: string | null; error: string | null }> {
+  const msgs = TRANSLATIONS[lang].pushErrors;
   if (!isPushSupported()) {
-    return { token: null, error: 'المتصفح الحالي لا يدعم إشعارات الويب.' };
+    return { token: null, error: msgs.notSupported };
   }
 
   const supported = await isFcmSupported().catch(() => false);
   if (!supported) {
-    return { token: null, error: 'Firebase Cloud Messaging غير مدعوم في هذا المتصفح.' };
+    return { token: null, error: msgs.fcmNotSupported };
   }
 
   if (!isVapidConfigured()) {
     return {
       token: null,
-      error:
-        'مفتاح VITE_FIREBASE_VAPID_KEY غير مهيأ بعد. احصل عليه من Firebase Console > Project Settings > Cloud Messaging > Web Push certificates.',
+      error: msgs.vapidMissing,
     };
   }
 
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') {
-    return { token: null, error: 'تم رفض إذن الإشعارات من المتصفح.' };
+    return { token: null, error: msgs.permissionDenied };
   }
 
   const registration = (await navigator.serviceWorker.getRegistration('./')) ?? (await registerServiceWorker());
   if (!registration) {
-    return { token: null, error: 'تعذر تسجيل Service Worker.' };
+    return { token: null, error: msgs.swFailed };
   }
 
   try {
@@ -65,13 +66,13 @@ export async function subscribeToFcm(): Promise<{ token: string | null; error: s
       serviceWorkerRegistration: registration,
     });
     if (!token) {
-      return { token: null, error: 'لم يتم إصدار رمز FCM لهذا الجهاز.' };
+      return { token: null, error: msgs.noToken };
     }
     return { token, error: null };
   } catch (err) {
     return {
       token: null,
-      error: err instanceof Error ? err.message : 'فشل تفعيل إشعارات FCM.',
+      error: err instanceof Error ? err.message : msgs.failed,
     };
   }
 }

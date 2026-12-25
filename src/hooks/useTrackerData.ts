@@ -5,6 +5,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
   limit,
   orderBy,
@@ -17,7 +18,8 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { tokenDocId } from '../lib/push';
-import { getDeviceTimezone } from '../lib/dates';
+import { getCasablancaDateString, getDeviceTimezone } from '../lib/dates';
+import { useLanguage } from '../lib/i18n';
 import type {
   ExerciseType,
   Habit,
@@ -63,6 +65,25 @@ function sanitizeDocId(raw: string): string {
 
 export function useTrackerData(user: User | null) {
   const uid = user?.uid ?? null;
+  const { t } = useLanguage();
+  const tRef = useRef(t);
+  tRef.current = t;
+
+  // Trusted server clock offset (serverMs - localMs) synced from Firestore serverTimestamp()
+  const serverOffsetMsRef = useRef<number>(0);
+  const [todayStr, setTodayStr] = useState<string>(() => getCasablancaDateString());
+  const [serverClockSynced, setServerClockSynced] = useState<boolean>(false);
+
+  const getServerTodayStr = useCallback(
+    () => getCasablancaDateString(Date.now() + serverOffsetMsRef.current),
+    []
+  );
+
+  const syncTodayState = useCallback(() => {
+    const next = getServerTodayStr();
+    setTodayStr((prev) => (prev === next ? prev : next));
+    return next;
+  }, [getServerTodayStr]);
 
   const [dataLoading, setDataLoading] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -72,6 +93,7 @@ export function useTrackerData(user: User | null) {
   const clearTimerRef = useRef<number | null>(null);
 
   const [habits, setHabits] = useState<Habit[]>([]);
+  const [habitNameMap, setHabitNameMap] = useState<Record<string, string>>({});
   const [completions, setCompletions] = useState<HabitCompletion[]>([]);
   const [notifPrefs, setNotifPrefs] = useState<NotificationPreferences | null>(null);
   const [fcmTokens, setFcmTokens] = useState<string[]>([]);
@@ -80,6 +102,49 @@ export function useTrackerData(user: User | null) {
   const [exercises, setExercises] = useState<WorkoutExercise[]>([]);
   const [workoutSessions, setWorkoutSessions] = useState<WorkoutSession[]>([]);
   const [setLogs, setSetLogs] = useState<WorkoutSetLog[]>([]);
+
+  const syncServerClock = useCallback(
+    async (activeUid: string) => {
+      try {
+        const clockRef = doc(db, 'users', activeUid, 'meta', 'clock');
+        const beforeMs = Date.now();
+        await setDoc(clockRef, { now: serverTimestamp() });
+        const snap = await getDocFromServer(clockRef);
+        const afterMs = Date.now();
+        const serverTs = snap.data()?.now;
+        if (serverTs instanceof Timestamp) {
+          const midpoint = (beforeMs + afterMs) / 2;
+          serverOffsetMsRef.current = serverTs.toMillis() - midpoint;
+          setServerClockSynced(true);
+          syncTodayState();
+        }
+      } catch (err) {
+        console.warn(
+          'Server clock sync unavailable; falling back to local clock for display only:',
+          err instanceof Error ? err.message : String(err)
+        );
+      }
+    },
+    [syncTodayState]
+  );
+
+  // Keep todayStr accurate across midnight rollover in Africa/Casablanca
+  useEffect(() => {
+    const id = window.setInterval(syncTodayState, 30_000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        syncTodayState();
+        if (uid) void syncServerClock(uid);
+      }
+    };
+    window.addEventListener('focus', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('focus', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [syncTodayState, syncServerClock, uid]);
 
   const scheduleIdle = useCallback((ms = 2200) => {
     if (clearTimerRef.current) window.clearTimeout(clearTimerRef.current);
@@ -92,13 +157,13 @@ export function useTrackerData(user: User | null) {
   const reportSaving = useCallback(() => {
     if (clearTimerRef.current) window.clearTimeout(clearTimerRef.current);
     setSaveStatus('saving');
-    setSaveMessage('جاري الحفظ...');
+    setSaveMessage(tRef.current.tracker.saving);
   }, []);
 
   const reportSaved = useCallback(
-    (msg = 'تم الحفظ في Firebase') => {
+    (msg?: string) => {
       setSaveStatus('saved');
-      setSaveMessage(msg);
+      setSaveMessage(msg ?? tRef.current.tracker.saved);
       scheduleIdle(2200);
     },
     [scheduleIdle]
@@ -118,16 +183,33 @@ export function useTrackerData(user: User | null) {
 
   const ensureUid = useCallback((): string | null => {
     if (!uid) {
-      reportError('يرجى تسجيل الدخول أولاً لحفظ التغييرات في حسابك.');
+      reportError(tRef.current.tracker.signInRequired);
       return null;
     }
     return uid;
   }, [reportError, uid]);
 
+  const ensureCurrentDay = useCallback(
+    (targetDate?: string): string | null => {
+      const currentDay = syncTodayState();
+      if (targetDate && targetDate !== currentDay) {
+        const msg =
+          targetDate < currentDay
+            ? tRef.current.tracker.onlyTodayPast
+            : tRef.current.tracker.onlyTodayFuture;
+        reportError(msg);
+        return null;
+      }
+      return currentDay;
+    },
+    [syncTodayState, reportError]
+  );
+
   // Load all authenticated user data from Firestore (owner-scoped subcollections)
   const refreshAll = useCallback(async () => {
     if (!uid) {
       setHabits([]);
+      setHabitNameMap({});
       setCompletions([]);
       setNotifPrefs(null);
       setFcmTokens([]);
@@ -136,11 +218,14 @@ export function useTrackerData(user: User | null) {
       setWorkoutSessions([]);
       setSetLogs([]);
       setLoadError(null);
+      setServerClockSynced(false);
       return;
     }
 
     setDataLoading(true);
     setLoadError(null);
+
+    void syncServerClock(uid);
 
     try {
       const [
@@ -163,25 +248,26 @@ export function useTrackerData(user: User | null) {
         getDocs(query(collection(db, 'users', uid, 'workout_set_logs'), orderBy('completed_at', 'asc'), limit(1000))),
       ]);
 
-      setHabits(
-        habitsSnap.docs
-          .map((d) => {
-            const raw = d.data();
-            return {
-              id: d.id,
-              user_id: uid,
-              name: String(raw.name ?? ''),
-              frequency: (raw.frequency === 'custom' ? 'custom' : 'daily') as HabitFrequency,
-              days_of_week: Array.isArray(raw.days_of_week) ? (raw.days_of_week as number[]) : [0, 1, 2, 3, 4, 5, 6],
-              reminder_enabled: Boolean(raw.reminder_enabled),
-              reminder_time: (raw.reminder_time as string | null | undefined) ?? null,
-              archived: Boolean(raw.archived),
-              created_at: toIso(raw.createdAt),
-              updated_at: toIso(raw.updatedAt),
-            };
-          })
-          .filter((h) => !h.archived)
-      );
+      const allMappedHabits = habitsSnap.docs.map((d) => {
+        const raw = d.data();
+        return {
+          id: d.id,
+          user_id: uid,
+          name: String(raw.name ?? ''),
+          frequency: (raw.frequency === 'custom' ? 'custom' : 'daily') as HabitFrequency,
+          days_of_week: Array.isArray(raw.days_of_week) ? (raw.days_of_week as number[]) : [0, 1, 2, 3, 4, 5, 6],
+          reminder_enabled: Boolean(raw.reminder_enabled),
+          reminder_time: (raw.reminder_time as string | null | undefined) ?? null,
+          archived: Boolean(raw.archived),
+          created_at: toIso(raw.createdAt),
+          updated_at: toIso(raw.updatedAt),
+        };
+      });
+
+      const nameMap: Record<string, string> = {};
+      for (const h of allMappedHabits) nameMap[h.id] = h.name;
+      setHabitNameMap(nameMap);
+      setHabits(allMappedHabits.filter((h) => !h.archived));
 
       setCompletions(
         completionsSnap.docs.map((d) => {
@@ -288,7 +374,7 @@ export function useTrackerData(user: User | null) {
         })
       );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'تعذر تحميل البيانات من Firestore.';
+      const msg = err instanceof Error ? err.message : tRef.current.tracker.loadFailed;
       setLoadError(msg);
       try {
         handleFirestoreError(err, OperationType.LIST, `users/${uid}`);
@@ -298,26 +384,33 @@ export function useTrackerData(user: User | null) {
     } finally {
       setDataLoading(false);
     }
-  }, [uid]);
+  }, [uid, syncServerClock]);
 
   useEffect(() => {
     void refreshAll();
   }, [refreshAll]);
 
   // ---------------------------------------------------------------------------
-  // HABITS
+  // HABITS (strictly restricted to current day in Africa/Casablanca)
   // ---------------------------------------------------------------------------
-  const createHabit = async (input: {
-    name: string;
-    frequency: HabitFrequency;
-    days_of_week: number[];
-    reminder_enabled: boolean;
-    reminder_time: string | null;
-  }): Promise<ActionResult> => {
+  const createHabit = async (
+    input: {
+      name: string;
+      frequency: HabitFrequency;
+      days_of_week: number[];
+      reminder_enabled: boolean;
+      reminder_time: string | null;
+    },
+    targetDate?: string
+  ): Promise<ActionResult> => {
     const activeUid = ensureUid();
-    if (!activeUid) return { ok: false, error: 'يرجى تسجيل الدخول أولاً.' };
+    if (!activeUid) return { ok: false, error: tRef.current.tracker.signInRequired };
+    const serverToday = ensureCurrentDay(targetDate);
+    if (!serverToday) {
+      return { ok: false, error: tRef.current.tracker.onlyTodayModify };
+    }
     const cleanName = input.name.trim().slice(0, 160);
-    if (!cleanName) return { ok: false, error: 'أدخل اسم العادة.' };
+    if (!cleanName) return { ok: false, error: tRef.current.tracker.habitNameEmpty };
 
     const id = makeSafeId('habit');
     const path = `users/${activeUid}/habits/${id}`;
@@ -333,10 +426,12 @@ export function useTrackerData(user: User | null) {
         reminder_enabled: input.reminder_enabled,
         reminder_time: reminderTime,
         archived: false,
+        action_date: serverToday,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
       const nowIso = new Date().toISOString();
+      setHabitNameMap((prev) => ({ ...prev, [id]: cleanName }));
       setHabits((prev) => [
         ...prev,
         {
@@ -352,11 +447,11 @@ export function useTrackerData(user: User | null) {
           updated_at: nowIso,
         },
       ]);
-      reportSaved('تمت إضافة العادة وحفظها');
+      reportSaved(tRef.current.tracker.habitAdded);
       return { ok: true };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'فشل حفظ العادة.';
-      reportError(`فشل حفظ العادة: ${msg}`);
+      const msg = err instanceof Error ? err.message : tRef.current.tracker.habitSaveFailed;
+      reportError(`${tRef.current.tracker.habitSaveFailed} ${msg}`);
       try {
         handleFirestoreError(err, OperationType.CREATE, path);
       } catch {
@@ -374,12 +469,17 @@ export function useTrackerData(user: User | null) {
       days_of_week: number[];
       reminder_enabled: boolean;
       reminder_time: string | null;
-    }
+    },
+    targetDate?: string
   ): Promise<ActionResult> => {
     const activeUid = ensureUid();
-    if (!activeUid) return { ok: false, error: 'يرجى تسجيل الدخول أولاً.' };
+    if (!activeUid) return { ok: false, error: tRef.current.tracker.signInRequired };
+    const serverToday = ensureCurrentDay(targetDate);
+    if (!serverToday) {
+      return { ok: false, error: tRef.current.tracker.onlyTodayModify };
+    }
     const cleanName = patch.name.trim().slice(0, 160);
-    if (!cleanName) return { ok: false, error: 'اسم العادة لا يمكن أن يكون فارغاً.' };
+    if (!cleanName) return { ok: false, error: tRef.current.tracker.habitNameEmpty };
 
     const path = `users/${activeUid}/habits/${id}`;
     const days = patch.frequency === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : patch.days_of_week.slice(0, 7);
@@ -393,8 +493,10 @@ export function useTrackerData(user: User | null) {
         days_of_week: days,
         reminder_enabled: patch.reminder_enabled,
         reminder_time: reminderTime,
+        action_date: serverToday,
         updatedAt: serverTimestamp(),
       });
+      setHabitNameMap((prev) => ({ ...prev, [id]: cleanName }));
       setHabits((prev) =>
         prev.map((h) =>
           h.id === id
@@ -410,11 +512,11 @@ export function useTrackerData(user: User | null) {
             : h
         )
       );
-      reportSaved('تم حفظ تعديل العادة');
+      reportSaved(tRef.current.tracker.habitUpdated);
       return { ok: true };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'فشل تحديث العادة.';
-      reportError(`فشل تحديث العادة: ${msg}`);
+      const msg = err instanceof Error ? err.message : tRef.current.tracker.habitUpdateFailed;
+      reportError(`${tRef.current.tracker.habitUpdateFailed} ${msg}`);
       try {
         handleFirestoreError(err, OperationType.UPDATE, path);
       } catch {
@@ -424,31 +526,45 @@ export function useTrackerData(user: User | null) {
     }
   };
 
-  const deleteHabit = async (id: string): Promise<ActionResult> => {
+  const deleteHabit = async (id: string, targetDate?: string): Promise<ActionResult> => {
     const activeUid = ensureUid();
-    if (!activeUid) return { ok: false, error: 'يرجى تسجيل الدخول أولاً.' };
+    if (!activeUid) return { ok: false, error: tRef.current.tracker.signInRequired };
+    const serverToday = ensureCurrentDay(targetDate);
+    if (!serverToday) {
+      return { ok: false, error: tRef.current.tracker.onlyTodayModify };
+    }
 
     const path = `users/${activeUid}/habits/${id}`;
     reportSaving();
     try {
-      await deleteDoc(doc(db, 'users', activeUid, 'habits', id));
-      const matchingCompletions = completions.filter((c) => c.habit_id === id);
-      if (matchingCompletions.length > 0) {
+      // Archive instead of hard-deleting so past completion records and names remain intact and read-only
+      await updateDoc(doc(db, 'users', activeUid, 'habits', id), {
+        archived: true,
+        action_date: serverToday,
+        updatedAt: serverTimestamp(),
+      });
+      // Remove only today's completion record if present; never delete past days
+      const todayCompletions = completions.filter(
+        (c) => c.habit_id === id && c.completed_date === serverToday
+      );
+      if (todayCompletions.length > 0) {
         const batch = writeBatch(db);
-        matchingCompletions.forEach((c) => {
+        todayCompletions.forEach((c) => {
           batch.delete(doc(db, 'users', activeUid, 'habit_completions', c.id));
         });
         await batch.commit();
       }
       setHabits((prev) => prev.filter((h) => h.id !== id));
-      setCompletions((prev) => prev.filter((c) => c.habit_id !== id));
-      reportSaved('تم حذف العادة');
+      setCompletions((prev) =>
+        prev.filter((c) => !(c.habit_id === id && c.completed_date === serverToday))
+      );
+      reportSaved(tRef.current.tracker.habitDeleted);
       return { ok: true };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'فشل حذف العادة.';
-      reportError(`فشل حذف العادة: ${msg}`);
+      const msg = err instanceof Error ? err.message : tRef.current.tracker.habitDeleteFailed;
+      reportError(`${tRef.current.tracker.habitDeleteFailed} ${msg}`);
       try {
-        handleFirestoreError(err, OperationType.DELETE, path);
+        handleFirestoreError(err, OperationType.UPDATE, path);
       } catch {
         // surfaced cleanly
       }
@@ -462,45 +578,63 @@ export function useTrackerData(user: User | null) {
     currentlyCompleted: boolean
   ): Promise<ActionResult> => {
     const activeUid = ensureUid();
-    if (!activeUid) return { ok: false, error: 'يرجى تسجيل الدخول أولاً.' };
+    if (!activeUid) return { ok: false, error: tRef.current.tracker.signInRequired };
+    const serverToday = ensureCurrentDay(dateStr);
+    if (!serverToday) {
+      return {
+        ok: false,
+        error:
+          dateStr < getServerTodayStr()
+            ? tRef.current.tracker.onlyTodayPast
+            : tRef.current.tracker.onlyTodayFuture,
+      };
+    }
 
-    const completionId = sanitizeDocId(`${habitId}_${dateStr}`);
+    const completionId = sanitizeDocId(`${habitId}_${serverToday}`);
     const path = `users/${activeUid}/habit_completions/${completionId}`;
     reportSaving();
 
     try {
       if (currentlyCompleted) {
         await deleteDoc(doc(db, 'users', activeUid, 'habit_completions', completionId));
-        setCompletions((prev) => prev.filter((c) => !(c.habit_id === habitId && c.completed_date === dateStr)));
-        reportSaved('تم التراجع عن الإنجاز');
+        setCompletions((prev) =>
+          prev.filter((c) => !(c.habit_id === habitId && c.completed_date === serverToday))
+        );
+        reportSaved(tRef.current.tracker.completionUndone);
         return { ok: true };
       }
 
       await setDoc(doc(db, 'users', activeUid, 'habit_completions', completionId), {
         habit_id: habitId,
-        completed_date: dateStr,
+        completed_date: serverToday,
         createdAt: serverTimestamp(),
       });
       setCompletions((prev) => {
-        const filtered = prev.filter((c) => !(c.habit_id === habitId && c.completed_date === dateStr));
+        const filtered = prev.filter(
+          (c) => !(c.habit_id === habitId && c.completed_date === serverToday)
+        );
         return [
           {
             id: completionId,
             user_id: activeUid,
             habit_id: habitId,
-            completed_date: dateStr,
+            completed_date: serverToday,
             created_at: new Date().toISOString(),
           },
           ...filtered,
         ];
       });
-      reportSaved('تم تسجيل إنجاز العادة');
+      reportSaved(tRef.current.tracker.completionSaved);
       return { ok: true };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'فشل حفظ إنجاز العادة.';
+      const msg = err instanceof Error ? err.message : tRef.current.tracker.completionFailed;
       reportError(msg);
       try {
-        handleFirestoreError(err, currentlyCompleted ? OperationType.DELETE : OperationType.CREATE, path);
+        handleFirestoreError(
+          err,
+          currentlyCompleted ? OperationType.DELETE : OperationType.CREATE,
+          path
+        );
       } catch {
         // surfaced cleanly
       }
@@ -513,9 +647,9 @@ export function useTrackerData(user: User | null) {
   // ---------------------------------------------------------------------------
   const createRoutine = async (input: { name: string; notes: string | null }): Promise<ActionResult<WorkoutRoutine>> => {
     const activeUid = ensureUid();
-    if (!activeUid) return { ok: false, error: 'يرجى تسجيل الدخول أولاً.' };
+    if (!activeUid) return { ok: false, error: tRef.current.tracker.signInRequired };
     const cleanName = input.name.trim().slice(0, 160);
-    if (!cleanName) return { ok: false, error: 'أدخل اسم البرنامج التدريبي.' };
+    if (!cleanName) return { ok: false, error: tRef.current.tracker.routineNameEmpty };
 
     const id = makeSafeId('routine');
     const cleanNotes = input.notes?.trim().slice(0, 1000) || null;
@@ -539,11 +673,11 @@ export function useTrackerData(user: User | null) {
         updated_at: nowIso,
       };
       setRoutines((prev) => [...prev, created]);
-      reportSaved('تم إنشاء البرنامج التدريبي');
+      reportSaved(tRef.current.tracker.routineCreated);
       return { ok: true, data: created };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'فشل حفظ البرنامج.';
-      reportError(`فشل حفظ البرنامج: ${msg}`);
+      const msg = err instanceof Error ? err.message : tRef.current.tracker.routineSaveFailed;
+      reportError(`${tRef.current.tracker.routineSaveFailed} ${msg}`);
       try {
         handleFirestoreError(err, OperationType.CREATE, path);
       } catch {
@@ -555,9 +689,9 @@ export function useTrackerData(user: User | null) {
 
   const updateRoutine = async (id: string, input: { name: string; notes: string | null }): Promise<ActionResult> => {
     const activeUid = ensureUid();
-    if (!activeUid) return { ok: false, error: 'يرجى تسجيل الدخول أولاً.' };
+    if (!activeUid) return { ok: false, error: tRef.current.tracker.signInRequired };
     const cleanName = input.name.trim().slice(0, 160);
-    if (!cleanName) return { ok: false, error: 'اسم البرنامج لا يمكن أن يكون فارغاً.' };
+    if (!cleanName) return { ok: false, error: tRef.current.tracker.routineNameEmpty };
 
     const cleanNotes = input.notes?.trim().slice(0, 1000) || null;
     const path = `users/${activeUid}/workout_routines/${id}`;
@@ -572,11 +706,11 @@ export function useTrackerData(user: User | null) {
       setRoutines((prev) =>
         prev.map((r) => (r.id === id ? { ...r, name: cleanName, notes: cleanNotes, updated_at: new Date().toISOString() } : r))
       );
-      reportSaved('تم حفظ تعديل البرنامج');
+      reportSaved(tRef.current.tracker.routineUpdated);
       return { ok: true };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'فشل تحديث البرنامج.';
-      reportError(`فشل تحديث البرنامج: ${msg}`);
+      const msg = err instanceof Error ? err.message : tRef.current.tracker.routineUpdateFailed;
+      reportError(`${tRef.current.tracker.routineUpdateFailed} ${msg}`);
       try {
         handleFirestoreError(err, OperationType.UPDATE, path);
       } catch {
@@ -588,7 +722,7 @@ export function useTrackerData(user: User | null) {
 
   const deleteRoutine = async (id: string): Promise<ActionResult> => {
     const activeUid = ensureUid();
-    if (!activeUid) return { ok: false, error: 'يرجى تسجيل الدخول أولاً.' };
+    if (!activeUid) return { ok: false, error: tRef.current.tracker.signInRequired };
 
     const path = `users/${activeUid}/workout_routines/${id}`;
     reportSaving();
@@ -602,11 +736,11 @@ export function useTrackerData(user: User | null) {
 
       setRoutines((prev) => prev.filter((r) => r.id !== id));
       setExercises((prev) => prev.filter((ex) => ex.routine_id !== id));
-      reportSaved('تم حذف البرنامج');
+      reportSaved(tRef.current.tracker.routineDeleted);
       return { ok: true };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'فشل حذف البرنامج.';
-      reportError(`فشل حذف البرنامج: ${msg}`);
+      const msg = err instanceof Error ? err.message : tRef.current.tracker.routineDeleteFailed;
+      reportError(`${tRef.current.tracker.routineDeleteFailed} ${msg}`);
       try {
         handleFirestoreError(err, OperationType.DELETE, path);
       } catch {
@@ -631,9 +765,9 @@ export function useTrackerData(user: User | null) {
     notes: string | null;
   }): Promise<ActionResult> => {
     const activeUid = ensureUid();
-    if (!activeUid) return { ok: false, error: 'يرجى تسجيل الدخول أولاً.' };
+    if (!activeUid) return { ok: false, error: tRef.current.tracker.signInRequired };
     const cleanName = input.name.trim().slice(0, 160);
-    if (!cleanName) return { ok: false, error: 'أدخل اسم التمرين.' };
+    if (!cleanName) return { ok: false, error: tRef.current.tracker.exerciseNameEmpty };
 
     const routineExercises = exercises.filter((e) => e.routine_id === input.routine_id);
     const nextPos = routineExercises.length > 0 ? Math.max(...routineExercises.map((e) => e.position)) + 1 : 0;
@@ -680,11 +814,11 @@ export function useTrackerData(user: User | null) {
           updated_at: nowIso,
         },
       ]);
-      reportSaved('تمت إضافة التمرين');
+      reportSaved(tRef.current.tracker.exerciseAdded);
       return { ok: true };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'فشل حفظ التمرين.';
-      reportError(`فشل حفظ التمرين: ${msg}`);
+      const msg = err instanceof Error ? err.message : tRef.current.tracker.exerciseSaveFailed;
+      reportError(`${tRef.current.tracker.exerciseSaveFailed} ${msg}`);
       try {
         handleFirestoreError(err, OperationType.CREATE, path);
       } catch {
@@ -708,9 +842,9 @@ export function useTrackerData(user: User | null) {
     }
   ): Promise<ActionResult> => {
     const activeUid = ensureUid();
-    if (!activeUid) return { ok: false, error: 'يرجى تسجيل الدخول أولاً.' };
+    if (!activeUid) return { ok: false, error: tRef.current.tracker.signInRequired };
     const cleanName = patch.name.trim().slice(0, 160);
-    if (!cleanName) return { ok: false, error: 'اسم التمرين لا يمكن أن يكون فارغاً.' };
+    if (!cleanName) return { ok: false, error: tRef.current.tracker.exerciseNameEmpty };
 
     const path = `users/${activeUid}/workout_exercises/${id}`;
     const safeSets = Math.min(50, Math.max(1, Math.round(patch.sets_count)));
@@ -749,11 +883,11 @@ export function useTrackerData(user: User | null) {
             : e
         )
       );
-      reportSaved('تم حفظ تعديل التمرين');
+      reportSaved(tRef.current.tracker.exerciseUpdated);
       return { ok: true };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'فشل تحديث التمرين.';
-      reportError(`فشل تحديث التمرين: ${msg}`);
+      const msg = err instanceof Error ? err.message : tRef.current.tracker.exerciseUpdateFailed;
+      reportError(`${tRef.current.tracker.exerciseUpdateFailed} ${msg}`);
       try {
         handleFirestoreError(err, OperationType.UPDATE, path);
       } catch {
@@ -765,18 +899,18 @@ export function useTrackerData(user: User | null) {
 
   const deleteExercise = async (id: string): Promise<ActionResult> => {
     const activeUid = ensureUid();
-    if (!activeUid) return { ok: false, error: 'يرجى تسجيل الدخول أولاً.' };
+    if (!activeUid) return { ok: false, error: tRef.current.tracker.signInRequired };
 
     const path = `users/${activeUid}/workout_exercises/${id}`;
     reportSaving();
     try {
       await deleteDoc(doc(db, 'users', activeUid, 'workout_exercises', id));
       setExercises((prev) => prev.filter((e) => e.id !== id));
-      reportSaved('تم حذف التمرين');
+      reportSaved(tRef.current.tracker.exerciseDeleted);
       return { ok: true };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'فشل حذف التمرين.';
-      reportError(`فشل حذف التمرين: ${msg}`);
+      const msg = err instanceof Error ? err.message : tRef.current.tracker.exerciseDeleteFailed;
+      reportError(`${tRef.current.tracker.exerciseDeleteFailed} ${msg}`);
       try {
         handleFirestoreError(err, OperationType.DELETE, path);
       } catch {
@@ -792,11 +926,11 @@ export function useTrackerData(user: User | null) {
     direction: 'up' | 'down'
   ): Promise<ActionResult> => {
     const activeUid = ensureUid();
-    if (!activeUid) return { ok: false, error: 'يرجى تسجيل الدخول أولاً.' };
+    if (!activeUid) return { ok: false, error: tRef.current.tracker.signInRequired };
 
     const list = exercises.filter((e) => e.routine_id === routineId).sort((a, b) => a.position - b.position);
     const idx = list.findIndex((e) => e.id === exerciseId);
-    if (idx === -1) return { ok: false, error: 'التمرين غير موجود.' };
+    if (idx === -1) return { ok: false, error: tRef.current.tracker.exerciseNotFound };
     const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
     if (swapIdx < 0 || swapIdx >= list.length) return { ok: true };
 
@@ -821,11 +955,11 @@ export function useTrackerData(user: User | null) {
           .map((ex) => (posMap.has(ex.id) ? { ...ex, position: posMap.get(ex.id)! } : ex))
           .sort((a, b) => a.position - b.position)
       );
-      reportSaved('تم تحديث ترتيب التمارين');
+      reportSaved(tRef.current.tracker.exercisesReordered);
       return { ok: true };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'فشل إعادة الترتيب.';
-      reportError(`فشل إعادة الترتيب: ${msg}`);
+      const msg = err instanceof Error ? err.message : tRef.current.tracker.reorderFailed;
+      reportError(`${tRef.current.tracker.reorderFailed} ${msg}`);
       try {
         handleFirestoreError(err, OperationType.UPDATE, `users/${activeUid}/workout_exercises`);
       } catch {
@@ -840,11 +974,11 @@ export function useTrackerData(user: User | null) {
   // ---------------------------------------------------------------------------
   const startWorkoutSession = async (routine: WorkoutRoutine): Promise<ActionResult<WorkoutSession>> => {
     const activeUid = ensureUid();
-    if (!activeUid) return { ok: false, error: 'يرجى تسجيل الدخول أولاً.' };
+    if (!activeUid) return { ok: false, error: tRef.current.tracker.signInRequired };
 
     const existingActive = workoutSessions.find((s) => s.status === 'active');
     if (existingActive) {
-      return { ok: false, error: 'يوجد تمرين نشط حالياً. أنهِه أو ألغِه قبل بدء تمرين جديد.' };
+      return { ok: false, error: tRef.current.tracker.activeSessionExists };
     }
 
     const id = makeSafeId('sess');
@@ -882,11 +1016,11 @@ export function useTrackerData(user: User | null) {
         updated_at: startedAt,
       };
       setWorkoutSessions((prev) => [created, ...prev]);
-      reportSaved('بدأ التمرين وحُفظ في Firebase');
+      reportSaved(tRef.current.tracker.sessionStarted);
       return { ok: true, data: created };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'فشل بدء التمرين.';
-      reportError(`فشل بدء التمرين: ${msg}`);
+      const msg = err instanceof Error ? err.message : tRef.current.tracker.sessionStartFailed;
+      reportError(`${tRef.current.tracker.sessionStartFailed} ${msg}`);
       try {
         handleFirestoreError(err, OperationType.CREATE, path);
       } catch {
@@ -907,7 +1041,7 @@ export function useTrackerData(user: User | null) {
     silent = false
   ): Promise<ActionResult> => {
     const activeUid = ensureUid();
-    if (!activeUid) return { ok: false, error: 'يرجى تسجيل الدخول أولاً.' };
+    if (!activeUid) return { ok: false, error: tRef.current.tracker.signInRequired };
 
     const path = `users/${activeUid}/workout_sessions/${id}`;
     if (!silent) reportSaving();
@@ -919,11 +1053,11 @@ export function useTrackerData(user: User | null) {
       setWorkoutSessions((prev) =>
         prev.map((s) => (s.id === id ? { ...s, ...patch, updated_at: new Date().toISOString() } : s))
       );
-      if (!silent) reportSaved('تم حفظ التقدم');
+      if (!silent) reportSaved(tRef.current.tracker.progressSaved);
       return { ok: true };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'فشل حفظ تقدم التمرين.';
-      reportError(`فشل حفظ تقدم التمرين: ${msg}`);
+      const msg = err instanceof Error ? err.message : tRef.current.tracker.progressSaveFailed;
+      reportError(`${tRef.current.tracker.progressSaveFailed} ${msg}`);
       try {
         handleFirestoreError(err, OperationType.UPDATE, path);
       } catch {
@@ -948,7 +1082,7 @@ export function useTrackerData(user: User | null) {
     total_sets_completed: number;
   }): Promise<ActionResult> => {
     const activeUid = ensureUid();
-    if (!activeUid) return { ok: false, error: 'يرجى تسجيل الدخول أولاً.' };
+    if (!activeUid) return { ok: false, error: tRef.current.tracker.signInRequired };
 
     const logId = sanitizeDocId(`${input.session_id}_${input.exercise_id ?? 'ex'}_${input.set_number}`);
     const completedAt = new Date().toISOString();
@@ -1005,11 +1139,11 @@ export function useTrackerData(user: User | null) {
             : s
         )
       );
-      reportSaved('تم حفظ المجموعة المكتملة');
+      reportSaved(tRef.current.tracker.setLogged);
       return { ok: true };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'فشل تسجيل المجموعة.';
-      reportError(`فشل تسجيل المجموعة: ${msg}`);
+      const msg = err instanceof Error ? err.message : tRef.current.tracker.setLogFailed;
+      reportError(`${tRef.current.tracker.setLogFailed} ${msg}`);
       try {
         handleFirestoreError(err, OperationType.WRITE, path);
       } catch {
@@ -1025,7 +1159,7 @@ export function useTrackerData(user: User | null) {
     totalSetsCompleted: number
   ): Promise<ActionResult> => {
     const activeUid = ensureUid();
-    if (!activeUid) return { ok: false, error: 'يرجى تسجيل الدخول أولاً.' };
+    if (!activeUid) return { ok: false, error: tRef.current.tracker.signInRequired };
 
     const nextStatus = totalSetsCompleted > 0 ? 'completed' : 'abandoned';
     const completedAt = nextStatus === 'completed' ? new Date().toISOString() : null;
@@ -1056,13 +1190,13 @@ export function useTrackerData(user: User | null) {
       );
       reportSaved(
         nextStatus === 'completed'
-          ? 'تم إنهاء التمرين وحفظه في السجل'
-          : 'تم إغلاق التمرين دون حفظه في السجل لعدم إكمال أي مجموعة'
+          ? tRef.current.tracker.sessionCompleted
+          : tRef.current.tracker.sessionAbandoned
       );
       return { ok: true };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'فشل إنهاء التمرين.';
-      reportError(`فشل إنهاء التمرين: ${msg}`);
+      const msg = err instanceof Error ? err.message : tRef.current.tracker.sessionFinishFailed;
+      reportError(`${tRef.current.tracker.sessionFinishFailed} ${msg}`);
       try {
         handleFirestoreError(err, OperationType.UPDATE, path);
       } catch {
@@ -1074,7 +1208,7 @@ export function useTrackerData(user: User | null) {
 
   const deleteWorkoutSession = async (id: string): Promise<ActionResult> => {
     const activeUid = ensureUid();
-    if (!activeUid) return { ok: false, error: 'يرجى تسجيل الدخول أولاً.' };
+    if (!activeUid) return { ok: false, error: tRef.current.tracker.signInRequired };
 
     const path = `users/${activeUid}/workout_sessions/${id}`;
     reportSaving();
@@ -1088,11 +1222,11 @@ export function useTrackerData(user: User | null) {
 
       setWorkoutSessions((prev) => prev.filter((s) => s.id !== id));
       setSetLogs((prev) => prev.filter((l) => l.session_id !== id));
-      reportSaved('تم حذف سجل التمرين');
+      reportSaved(tRef.current.tracker.sessionDeleted);
       return { ok: true };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'فشل حذف سجل التمرين.';
-      reportError(`فشل حذف سجل التمرين: ${msg}`);
+      const msg = err instanceof Error ? err.message : tRef.current.tracker.sessionDeleteFailed;
+      reportError(`${tRef.current.tracker.sessionDeleteFailed} ${msg}`);
       try {
         handleFirestoreError(err, OperationType.DELETE, path);
       } catch {
@@ -1111,7 +1245,7 @@ export function useTrackerData(user: User | null) {
     timezone: string;
   }): Promise<ActionResult> => {
     const activeUid = ensureUid();
-    if (!activeUid) return { ok: false, error: 'يرجى تسجيل الدخول أولاً.' };
+    if (!activeUid) return { ok: false, error: tRef.current.tracker.signInRequired };
 
     const path = `users/${activeUid}/preferences/notifications`;
     reportSaving();
@@ -1129,11 +1263,11 @@ export function useTrackerData(user: User | null) {
         timezone: patch.timezone || getDeviceTimezone(),
         updated_at: new Date().toISOString(),
       });
-      reportSaved('تم حفظ إعدادات التذكير');
+      reportSaved(tRef.current.tracker.prefsSaved);
       return { ok: true };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'فشل حفظ تفضيلات التذكير.';
-      reportError(`فشل حفظ تفضيلات التذكير: ${msg}`);
+      const msg = err instanceof Error ? err.message : tRef.current.tracker.prefsSaveFailed;
+      reportError(`${tRef.current.tracker.prefsSaveFailed} ${msg}`);
       try {
         handleFirestoreError(err, OperationType.WRITE, path);
       } catch {
@@ -1145,7 +1279,7 @@ export function useTrackerData(user: User | null) {
 
   const saveFcmToken = async (token: string): Promise<ActionResult> => {
     const activeUid = ensureUid();
-    if (!activeUid) return { ok: false, error: 'يرجى تسجيل الدخول أولاً.' };
+    if (!activeUid) return { ok: false, error: tRef.current.tracker.signInRequired };
 
     const id = tokenDocId(token);
     const path = `users/${activeUid}/fcm_tokens/${id}`;
@@ -1167,11 +1301,11 @@ export function useTrackerData(user: User | null) {
         });
       }
       setFcmTokens((prev) => (prev.includes(token) ? prev : [...prev, token]));
-      reportSaved('تم تفعيل إشعارات FCM لهذا الجهاز');
+      reportSaved(tRef.current.tracker.fcmEnabled);
       return { ok: true };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'فشل حفظ رمز FCM.';
-      reportError(`فشل حفظ رمز FCM: ${msg}`);
+      const msg = err instanceof Error ? err.message : tRef.current.tracker.fcmSaveFailed;
+      reportError(`${tRef.current.tracker.fcmSaveFailed} ${msg}`);
       try {
         handleFirestoreError(err, OperationType.WRITE, path);
       } catch {
@@ -1183,7 +1317,7 @@ export function useTrackerData(user: User | null) {
 
   const removeFcmToken = async (token: string): Promise<ActionResult> => {
     const activeUid = ensureUid();
-    if (!activeUid) return { ok: false, error: 'يرجى تسجيل الدخول أولاً.' };
+    if (!activeUid) return { ok: false, error: tRef.current.tracker.signInRequired };
 
     const id = tokenDocId(token);
     const path = `users/${activeUid}/fcm_tokens/${id}`;
@@ -1191,11 +1325,11 @@ export function useTrackerData(user: User | null) {
     try {
       await deleteDoc(doc(db, 'users', activeUid, 'fcm_tokens', id));
       setFcmTokens((prev) => prev.filter((t) => t !== token));
-      reportSaved('تم إلغاء اشتراك الإشعارات');
+      reportSaved(tRef.current.tracker.fcmDisabled);
       return { ok: true };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'فشل إلغاء اشتراك الإشعارات.';
-      reportError(`فشل إلغاء اشتراك الإشعارات: ${msg}`);
+      const msg = err instanceof Error ? err.message : tRef.current.tracker.fcmDeleteFailed;
+      reportError(`${tRef.current.tracker.fcmDeleteFailed} ${msg}`);
       try {
         handleFirestoreError(err, OperationType.DELETE, path);
       } catch {
@@ -1212,7 +1346,10 @@ export function useTrackerData(user: User | null) {
     saveMessage,
     clearSaveNotice,
     refreshAll,
+    todayStr,
+    serverClockSynced,
     habits,
+    habitNameMap,
     completions,
     notifPrefs,
     fcmTokens,

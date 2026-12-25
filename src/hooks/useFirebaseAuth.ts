@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
   getRedirectResult,
@@ -13,6 +13,7 @@ import {
 } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { auth, db, firebaseInitError, googleProvider } from '../lib/firebase';
+import { TRANSLATIONS, useLanguage, type Language } from '../lib/i18n';
 
 export interface AuthActionResult {
   ok: boolean;
@@ -32,49 +33,52 @@ function isInIframe(): boolean {
   }
 }
 
-function mapFirebaseAuthError(err: unknown, context: 'email' | 'google' | 'reset' = 'email'): string {
+function mapFirebaseAuthError(
+  err: unknown,
+  context: 'email' | 'google' | 'reset' = 'email',
+  lang: Language = 'ar'
+): string {
+  const m = TRANSLATIONS[lang].firebaseAuthErrors;
   const code = (err as { code?: string })?.code ?? '';
   switch (code) {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
-      return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
+      return m.invalidCredential;
     case 'auth/email-already-in-use':
-      return 'هذا البريد الإلكتروني مسجل بالفعل. حاول تسجيل الدخول بدلاً من إنشاء حساب جديد.';
+      return m.emailInUse;
     case 'auth/weak-password':
-      return 'كلمة المرور ضعيفة. يجب أن تحتوي على 6 أحرف على الأقل.';
+      return m.weakPassword;
     case 'auth/invalid-email':
-      return 'صيغة البريد الإلكتروني غير صحيحة.';
+      return m.invalidEmail;
     case 'auth/missing-email':
-      return 'يرجى إدخال البريد الإلكتروني.';
+      return m.missingEmail;
     case 'auth/missing-password':
-      return 'يرجى إدخال كلمة المرور.';
+      return m.missingPassword;
     case 'auth/user-disabled':
-      return 'تم تعطيل هذا الحساب. تواصل مع الدعم أو استخدم حساباً آخر.';
+      return m.userDisabled;
     case 'auth/account-exists-with-different-credential':
-      return 'هذا البريد مسجل بالفعل بطريقة دخول أخرى. جرّب تسجيل الدخول بالبريد الإلكتروني وكلمة المرور.';
+      return m.differentCredential;
     case 'auth/unauthorized-domain': {
-      const host = typeof window !== 'undefined' ? window.location.hostname : 'هذا النطاق';
-      return `النطاق (${host}) غير مضاف ضمن النطاقات المصرح بها في Firebase. أضفه من: Firebase Console > Authentication > Settings > Authorized domains.`;
+      const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+      return m.unauthorizedDomain(host);
     }
     case 'auth/too-many-requests':
-      return 'محاولات كثيرة متتالية. انتظر قليلاً ثم أعد المحاولة.';
+      return m.tooManyRequests;
     case 'auth/popup-closed-by-user':
-      return 'تم إغلاق نافذة تسجيل الدخول بحساب Google قبل إتمام العملية.';
+      return m.popupClosed;
     case 'auth/cancelled-popup-request':
-      return 'تم إلغاء طلب تسجيل الدخول السابق. حاول مرة أخرى.';
+      return m.popupCancelled;
     case 'auth/popup-blocked':
-      return 'قام المتصفح بحجب نافذة Google المنبثقة. اسمح بالنوافذ المنبثقة لهذا الموقع أو استخدم البريد الإلكتروني وكلمة المرور.';
+      return m.popupBlocked;
     case 'auth/operation-not-allowed':
-      return context === 'google'
-        ? 'تسجيل الدخول بحساب Google غير مفعّل في لوحة Firebase. فعّله من: Authentication > Sign-in method > Google.'
-        : 'تسجيل الدخول بالبريد الإلكتروني وكلمة المرور غير مفعّل في لوحة Firebase. فعّله من: Authentication > Sign-in method > Email/Password.';
+      return context === 'google' ? m.googleNotAllowed : m.emailNotAllowed;
     case 'auth/network-request-failed':
-      return 'تعذر الاتصال بخدمة المصادقة. تحقق من اتصال الإنترنت ثم أعد المحاولة.';
+      return m.networkFailed;
     case 'auth/invalid-api-key':
-      return 'مفتاح إعداد Firebase غير صالح. تحقق من ملف firebase-applet-config.json.';
+      return m.invalidApiKey;
     default:
-      return err instanceof Error ? err.message : 'حدث خطأ غير متوقع أثناء المصادقة.';
+      return err instanceof Error ? err.message : m.unexpected;
   }
 }
 
@@ -113,12 +117,17 @@ async function syncUserProfileSafe(
       });
     }
   } catch (err) {
-    // Do not block a successful Firebase Authentication login if Firestore profile sync encounters a transient error
     console.warn('Firestore profile sync skipped:', err instanceof Error ? err.message : String(err));
   }
 }
 
 export function useFirebaseAuth() {
+  const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
+  const tRef = useRef(t);
+  tRef.current = t;
+
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(Boolean(firebaseInitError || !auth));
   const [redirectError, setRedirectError] = useState<string | null>(null);
@@ -131,7 +140,6 @@ export function useFirebaseAuth() {
 
     let active = true;
 
-    // Recover any Google signInWithRedirect result or error when returning to the app
     void getRedirectResult(auth)
       .then((result) => {
         if (!active || !result?.user) return;
@@ -140,7 +148,7 @@ export function useFirebaseAuth() {
       })
       .catch((err) => {
         if (!active) return;
-        setRedirectError(mapFirebaseAuthError(err, 'google'));
+        setRedirectError(mapFirebaseAuthError(err, 'google', langRef.current));
       });
 
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
@@ -161,7 +169,7 @@ export function useFirebaseAuth() {
 
   const signInWithGoogle = useCallback(async (): Promise<AuthActionResult> => {
     if (firebaseInitError || !auth) {
-      return { ok: false, error: firebaseInitError ?? 'Firebase غير مهيأ.' };
+      return { ok: false, error: firebaseInitError ?? tRef.current.app.firebaseNotReady };
     }
     setRedirectError(null);
     try {
@@ -170,22 +178,21 @@ export function useFirebaseAuth() {
       return { ok: true };
     } catch (err) {
       const code = (err as { code?: string })?.code ?? '';
-      // On standalone hosts (like GitHub Pages), fall back to redirect when a popup is blocked
       if (code === 'auth/popup-blocked' && !isInIframe()) {
         try {
           await signInWithRedirect(auth, googleProvider);
           return { ok: true, redirecting: true };
         } catch (redirectErr) {
-          return { ok: false, error: mapFirebaseAuthError(redirectErr, 'google') };
+          return { ok: false, error: mapFirebaseAuthError(redirectErr, 'google', langRef.current) };
         }
       }
-      return { ok: false, error: mapFirebaseAuthError(err, 'google') };
+      return { ok: false, error: mapFirebaseAuthError(err, 'google', langRef.current) };
     }
   }, []);
 
   const signInWithEmail = useCallback(async (email: string, password: string): Promise<AuthActionResult> => {
     if (firebaseInitError || !auth) {
-      return { ok: false, error: firebaseInitError ?? 'Firebase غير مهيأ.' };
+      return { ok: false, error: firebaseInitError ?? tRef.current.app.firebaseNotReady };
     }
     setRedirectError(null);
     try {
@@ -193,14 +200,14 @@ export function useFirebaseAuth() {
       await syncUserProfileSafe(cred.user, 'password');
       return { ok: true };
     } catch (err) {
-      return { ok: false, error: mapFirebaseAuthError(err, 'email') };
+      return { ok: false, error: mapFirebaseAuthError(err, 'email', langRef.current) };
     }
   }, []);
 
   const signUpWithEmail = useCallback(
     async (name: string, email: string, password: string): Promise<AuthActionResult> => {
       if (firebaseInitError || !auth) {
-        return { ok: false, error: firebaseInitError ?? 'Firebase غير مهيأ.' };
+        return { ok: false, error: firebaseInitError ?? tRef.current.app.firebaseNotReady };
       }
       setRedirectError(null);
       try {
@@ -216,7 +223,7 @@ export function useFirebaseAuth() {
         await syncUserProfileSafe(cred.user, 'password', cleanName);
         return { ok: true };
       } catch (err) {
-        return { ok: false, error: mapFirebaseAuthError(err, 'email') };
+        return { ok: false, error: mapFirebaseAuthError(err, 'email', langRef.current) };
       }
     },
     []
@@ -224,27 +231,27 @@ export function useFirebaseAuth() {
 
   const resetPassword = useCallback(async (email: string): Promise<AuthActionResult> => {
     if (firebaseInitError || !auth) {
-      return { ok: false, error: firebaseInitError ?? 'Firebase غير مهيأ.' };
+      return { ok: false, error: firebaseInitError ?? tRef.current.app.firebaseNotReady };
     }
     setRedirectError(null);
     try {
       await sendPasswordResetEmail(auth, email.trim());
       return { ok: true };
     } catch (err) {
-      return { ok: false, error: mapFirebaseAuthError(err, 'reset') };
+      return { ok: false, error: mapFirebaseAuthError(err, 'reset', langRef.current) };
     }
   }, []);
 
   const signOut = useCallback(async (): Promise<AuthActionResult> => {
     if (firebaseInitError || !auth) {
-      return { ok: false, error: firebaseInitError ?? 'Firebase غير مهيأ.' };
+      return { ok: false, error: firebaseInitError ?? tRef.current.app.firebaseNotReady };
     }
     setRedirectError(null);
     try {
       await firebaseSignOut(auth);
       return { ok: true };
     } catch (err) {
-      return { ok: false, error: err instanceof Error ? err.message : 'تعذر تسجيل الخروج.' };
+      return { ok: false, error: err instanceof Error ? err.message : tRef.current.auth.errSignOutFailed };
     }
   }, []);
 
