@@ -12,7 +12,7 @@ import {
   type User,
 } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
-import { auth, db, googleProvider } from '../lib/firebase';
+import { auth, db, firebaseInitError, googleProvider } from '../lib/firebase';
 
 export interface AuthActionResult {
   ok: boolean;
@@ -83,6 +83,7 @@ async function syncUserProfileSafe(
   provider: 'google.com' | 'password',
   explicitName?: string
 ): Promise<void> {
+  if (!db) return;
   const ref = doc(db, 'users', user.uid);
   const email = (user.email ?? '').slice(0, MAX_EMAIL);
   const displayName = (explicitName ?? user.displayName ?? email.split('@')[0] ?? '')
@@ -119,10 +120,15 @@ async function syncUserProfileSafe(
 
 export function useFirebaseAuth() {
   const [user, setUser] = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState(false);
+  const [authReady, setAuthReady] = useState(Boolean(firebaseInitError || !auth));
   const [redirectError, setRedirectError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (firebaseInitError || !auth) {
+      setAuthReady(true);
+      return;
+    }
+
     let active = true;
 
     // Recover any Google signInWithRedirect result or error when returning to the app
@@ -154,6 +160,9 @@ export function useFirebaseAuth() {
   }, []);
 
   const signInWithGoogle = useCallback(async (): Promise<AuthActionResult> => {
+    if (firebaseInitError || !auth) {
+      return { ok: false, error: firebaseInitError ?? 'Firebase غير مهيأ.' };
+    }
     setRedirectError(null);
     try {
       const cred = await signInWithPopup(auth, googleProvider);
@@ -175,6 +184,9 @@ export function useFirebaseAuth() {
   }, []);
 
   const signInWithEmail = useCallback(async (email: string, password: string): Promise<AuthActionResult> => {
+    if (firebaseInitError || !auth) {
+      return { ok: false, error: firebaseInitError ?? 'Firebase غير مهيأ.' };
+    }
     setRedirectError(null);
     try {
       const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
@@ -187,6 +199,9 @@ export function useFirebaseAuth() {
 
   const signUpWithEmail = useCallback(
     async (name: string, email: string, password: string): Promise<AuthActionResult> => {
+      if (firebaseInitError || !auth) {
+        return { ok: false, error: firebaseInitError ?? 'Firebase غير مهيأ.' };
+      }
       setRedirectError(null);
       try {
         const cleanName = name.trim().slice(0, MAX_DISPLAY_NAME);
@@ -208,6 +223,9 @@ export function useFirebaseAuth() {
   );
 
   const resetPassword = useCallback(async (email: string): Promise<AuthActionResult> => {
+    if (firebaseInitError || !auth) {
+      return { ok: false, error: firebaseInitError ?? 'Firebase غير مهيأ.' };
+    }
     setRedirectError(null);
     try {
       await sendPasswordResetEmail(auth, email.trim());
@@ -218,6 +236,9 @@ export function useFirebaseAuth() {
   }, []);
 
   const signOut = useCallback(async (): Promise<AuthActionResult> => {
+    if (firebaseInitError || !auth) {
+      return { ok: false, error: firebaseInitError ?? 'Firebase غير مهيأ.' };
+    }
     setRedirectError(null);
     try {
       await firebaseSignOut(auth);

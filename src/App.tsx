@@ -3,6 +3,7 @@ import { Bell, Menu } from 'lucide-react';
 import type { PageId } from './types/database';
 import { useTrackerData } from './hooks/useTrackerData';
 import { useFirebaseAuth } from './hooks/useFirebaseAuth';
+import { firebaseInitError } from './lib/firebase';
 import { registerServiceWorker } from './lib/push';
 import { NAV_ITEMS, Sidebar } from './components/Sidebar';
 import { SaveStatusBar } from './components/SaveStatusBar';
@@ -79,6 +80,34 @@ export default function App() {
   const activeNavLabel = showAuthPage
     ? 'الحساب'
     : NAV_ITEMS.find((item) => item.id === activePage)?.label ?? 'الرئيسية';
+
+  if (firebaseInitError) {
+    return (
+      <div
+        dir="rtl"
+        className="relative flex min-h-dvh flex-col items-center justify-center bg-[#080809] px-5 py-10 text-[#f5f5f4]"
+      >
+        <AppBackground intensity="hero" />
+        <div className="relative z-10 w-full max-w-md rounded-2xl border border-red-900/60 bg-[#111114]/88 p-6 text-center shadow-[0_24px_80px_rgba(0,0,0,0.65)] backdrop-blur-xl sm:p-8">
+          <p
+            dir="ltr"
+            className="font-display text-xl font-light tracking-[0.22em] text-[#f5f5f4]"
+          >
+            My <span className="font-medium text-red-600">Day</span>
+          </p>
+          <h1 className="mt-5 text-lg font-semibold text-white">تعذر الاتصال بـ Firebase</h1>
+          <p className="mt-3 text-sm leading-relaxed text-zinc-300">{firebaseInitError}</p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-6 inline-flex h-11 w-full items-center justify-center rounded-xl bg-red-600 px-5 text-sm font-medium text-white transition-colors hover:bg-red-500"
+          >
+            إعادة تحميل الصفحة
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   // Strict auth gate: nobody can enter the app before signing in or creating an account
   if (!firebaseAuth.authReady) {

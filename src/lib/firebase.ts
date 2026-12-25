@@ -1,14 +1,48 @@
-import { initializeApp } from 'firebase/app';
-import { browserLocalPersistence, getAuth, GoogleAuthProvider, setPersistence } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import { initializeApp, type FirebaseApp } from 'firebase/app';
+import {
+  browserLocalPersistence,
+  getAuth,
+  GoogleAuthProvider,
+  setPersistence,
+  type Auth,
+} from 'firebase/auth';
+import { doc, getDocFromServer, getFirestore, type Firestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
-const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
-// Ensure authenticated sessions persist reliably across page reloads
-void setPersistence(auth, browserLocalPersistence).catch(() => undefined);
+let appInstance: FirebaseApp | null = null;
+let authInstance: Auth | null = null;
+let dbInstance: Firestore | null = null;
+let initError: string | null = null;
 
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+try {
+  const requiredKeys: Array<keyof typeof firebaseConfig> = [
+    'apiKey',
+    'authDomain',
+    'projectId',
+    'appId',
+  ];
+  const missing = requiredKeys.filter((k) => !firebaseConfig?.[k]);
+  if (missing.length > 0) {
+    throw new Error(`إعداد Firebase غير مكتمل. الحقول المفقودة: ${missing.join(', ')}`);
+  }
+
+  appInstance = initializeApp(firebaseConfig);
+  authInstance = getAuth(appInstance);
+  // Ensure authenticated sessions persist reliably across page reloads
+  void setPersistence(authInstance, browserLocalPersistence).catch(() => undefined);
+
+  dbInstance = firebaseConfig.firestoreDatabaseId
+    ? getFirestore(appInstance, firebaseConfig.firestoreDatabaseId)
+    : getFirestore(appInstance);
+} catch (err) {
+  initError =
+    err instanceof Error ? err.message : 'تعذر تهيئة Firebase. تحقق من الإعدادات.';
+  console.error('Firebase initialization failed:', initError);
+}
+
+export const firebaseInitError: string | null = initError;
+export const auth = authInstance as Auth;
+export const db = dbInstance as Firestore;
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
@@ -38,17 +72,22 @@ export interface FirestoreErrorInfo {
   };
 }
 
-export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null): never {
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null
+): never {
+  const currentUser = authInstance?.currentUser ?? null;
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
+      userId: currentUser?.uid,
+      email: currentUser?.email,
+      emailVerified: currentUser?.emailVerified,
+      isAnonymous: currentUser?.isAnonymous,
+      tenantId: currentUser?.tenantId,
       providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
+        currentUser?.providerData?.map((provider) => ({
           providerId: provider.providerId,
           email: provider.email,
         })) || [],
@@ -61,8 +100,9 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
 }
 
 export async function testConnection(): Promise<void> {
+  if (!dbInstance) return;
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
+    await getDocFromServer(doc(dbInstance, 'test', 'connection'));
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
       console.error('Please check your Firebase configuration.');

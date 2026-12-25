@@ -1,5 +1,5 @@
 /* My Day Service Worker — FCM / Web Push Notifications & Safe Offline Shell */
-const CACHE_NAME = 'my-day-shell-v2';
+const CACHE_NAME = 'my-day-shell-v3';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
