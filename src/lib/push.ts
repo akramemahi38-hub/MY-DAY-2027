@@ -24,7 +24,7 @@ export function getNotificationPermission(): NotificationPermission | 'unsupport
 export async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return null;
   try {
-    return await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    return await navigator.serviceWorker.register('./sw.js', { scope: './' });
   } catch {
     return null;
   }
@@ -53,7 +53,7 @@ export async function subscribeToFcm(): Promise<{ token: string | null; error: s
     return { token: null, error: 'تم رفض إذن الإشعارات من المتصفح.' };
   }
 
-  const registration = (await navigator.serviceWorker.getRegistration('/')) ?? (await registerServiceWorker());
+  const registration = (await navigator.serviceWorker.getRegistration('./')) ?? (await registerServiceWorker());
   if (!registration) {
     return { token: null, error: 'تعذر تسجيل Service Worker.' };
   }
