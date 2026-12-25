@@ -194,6 +194,77 @@ export interface Translations {
     errSaveRoutine: string;
     errExerciseName: string;
     errSaveExercise: string;
+    startWorkout: string;
+    resumeWorkout: string;
+    addExerciseToStart: string;
+    activeSessionBannerTitle: (name: string) => string;
+    activeSessionBannerDesc: string;
+    viewPrograms: string;
+    activeWorkoutLabel: string;
+    durationLabel: string;
+    setsLabel: string;
+    overallProgress: string;
+    pausedBadge: string;
+    emptySessionTitle: string;
+    emptySessionDesc: string;
+    finishSession: string;
+    exerciseOfTotal: (current: number, total: number) => string;
+    currentSetLabel: string;
+    remainingSetsLabel: string;
+    restDurationLabel: (sec: number) => string;
+    targetRepsLabel: string;
+    repsUnit: string;
+    actualRepsLabel: string;
+    decreaseReps: string;
+    increaseReps: string;
+    targetHoldLabel: string;
+    secondsUnit: string;
+    startTimer: string;
+    pauseTimer: string;
+    resumeTimer: string;
+    repeatTimer: string;
+    timerFinishedTitle: string;
+    timerFinishedPrompt: string;
+    timerFinishedShort: string;
+    confirmSetBtn: (n: number) => string;
+    skipSetBtn: string;
+    skipExerciseBtn: string;
+    previousExerciseBtn: string;
+    nextExerciseLabel: string;
+    restBetweenSetsTitle: string;
+    restBeforeNextExerciseTitle: string;
+    restCompleteNotice: string;
+    upNextSet: (setNum: number, name: string) => string;
+    upNextExercise: (name: string) => string;
+    addRestSeconds: (sec: number) => string;
+    skipRest: string;
+    pauseRest: string;
+    resumeRest: string;
+    soundTitle: string;
+    soundOn: string;
+    soundOff: string;
+    volumeLabel: string;
+    testSound: string;
+    allExercisesReachedTitle: string;
+    allExercisesReachedDesc: (confirmed: number, planned: number) => string;
+    unconfirmedWarning: (skipped: number) => string;
+    finishAndSave: string;
+    pauseWorkout: string;
+    resumeWorkoutBtn: string;
+    finishWorkout: string;
+    confirmFinishTitle: string;
+    confirmFinishBtn: string;
+    confirmFinishWithSets: (confirmed: number, planned: number) => string;
+    confirmFinishNoSets: string;
+    sessionQueueTitle: string;
+    exerciseSetsDone: (done: number, total: number) => string;
+    manualConfirmNote: string;
+    repsTypeBadge: string;
+    holdTypeBadge: string;
+    timerHintReady: string;
+    timerHintRunning: string;
+    timerHintPaused: string;
+    sessionActiveNotice: string;
   };
   stats: {
     title: string;
@@ -524,6 +595,80 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       errSaveRoutine: 'تعذر حفظ البرنامج.',
       errExerciseName: 'أدخل اسم التمرين.',
       errSaveExercise: 'تعذر حفظ التمرين.',
+      startWorkout: 'بدء التمرين',
+      resumeWorkout: 'متابعة التمرين النشط',
+      addExerciseToStart: 'أضف تمريناً واحداً على الأقل لبدء الجلسة.',
+      activeSessionBannerTitle: (name) => `لديك تمرين نشط: ${name}`,
+      activeSessionBannerDesc: 'يمكنك متابعة التمرين من حيث توقفت أو إنهاؤه قبل بدء برنامج آخر.',
+      viewPrograms: 'عرض البرامج',
+      activeWorkoutLabel: 'جلسة التمرين النشطة',
+      durationLabel: 'المدة',
+      setsLabel: 'المجموعات المؤكدة',
+      overallProgress: 'التقدم الكلي',
+      pausedBadge: 'متوقف مؤقتاً',
+      emptySessionTitle: 'لا توجد تمارين مرتبطة بهذا البرنامج.',
+      emptySessionDesc: 'يمكنك إنهاء الجلسة الحالية والعودة إلى البرامج التدريبية.',
+      finishSession: 'إنهاء الجلسة',
+      exerciseOfTotal: (current, total) => `التمرين ${current} من ${total}`,
+      currentSetLabel: 'المجموعة الحالية',
+      remainingSetsLabel: 'المتبقي في التمرين',
+      restDurationLabel: (sec) => `مدة الراحة: ${sec} ثانية`,
+      targetRepsLabel: 'الهدف لهذه المجموعة',
+      repsUnit: 'تكرار',
+      actualRepsLabel: 'التكرارات المنفذة (عدّلها إن لزم قبل التأكيد)',
+      decreaseReps: 'تقليل التكرار',
+      increaseReps: 'زيادة التكرار',
+      targetHoldLabel: 'مدة الثبات المستهدفة',
+      secondsUnit: 'ثانية',
+      startTimer: 'تشغيل المؤقت',
+      pauseTimer: 'إيقاف مؤقت',
+      resumeTimer: 'استئناف',
+      repeatTimer: 'إعادة المؤقت',
+      timerFinishedTitle: 'انتهى وقت الثبات!',
+      timerFinishedPrompt: 'اضغط على زر التأكيد أدناه لتسجيل هذه المجموعة كمكتملة، أو أعد المؤقت إذا لم تكملها.',
+      timerFinishedShort: 'انتهى الوقت — بانتظار تأكيدك',
+      confirmSetBtn: (n) => `تأكيد إكمال المجموعة ${n}`,
+      skipSetBtn: 'تخطي المجموعة',
+      skipExerciseBtn: 'تخطي التمرين',
+      previousExerciseBtn: 'السابق',
+      nextExerciseLabel: 'التمرين التالي',
+      restBetweenSetsTitle: 'استراحة بين المجموعات',
+      restBeforeNextExerciseTitle: 'استراحة قبل التمرين التالي',
+      restCompleteNotice: 'انتهت الراحة — حان وقت المجموعة التالية',
+      upNextSet: (setNum, name) => `التالي: المجموعة ${setNum} — ${name}`,
+      upNextExercise: (name) => `التمرين التالي: ${name}`,
+      addRestSeconds: (sec) => `+${sec} ث`,
+      skipRest: 'تخطي الراحة',
+      pauseRest: 'إيقاف الراحة',
+      resumeRest: 'استئناف الراحة',
+      soundTitle: 'أصوات المؤقت',
+      soundOn: 'تشغيل الصوت',
+      soundOff: 'كتم الصوت',
+      volumeLabel: 'مستوى الصوت',
+      testSound: 'تجربة الصوت',
+      allExercisesReachedTitle: 'وصلت إلى نهاية التمارين المجدولة',
+      allExercisesReachedDesc: (confirmed, planned) =>
+        `تم تأكيد ${confirmed} من أصل ${planned} مجموعة. اضغط إنهاء التمرين لحفظ الجلسة في سجلك.`,
+      unconfirmedWarning: (skipped) =>
+        `تم تخطي أو عدم تأكيد ${skipped} مجموعة، ولن تُحتسب ضمن المجموعات المكتملة.`,
+      finishAndSave: 'إنهاء التمرين وحفظه',
+      pauseWorkout: 'إيقاف التمرين مؤقتاً',
+      resumeWorkoutBtn: 'استئناف التمرين',
+      finishWorkout: 'إنهاء التمرين',
+      confirmFinishTitle: 'إنهاء التمرين',
+      confirmFinishBtn: 'إنهاء وحفظ',
+      confirmFinishWithSets: (confirmed, planned) =>
+        `تم تسجيل ${confirmed} من أصل ${planned} مجموعة مؤكدة. سيتم حفظ هذه الجلسة في سجلك.`,
+      confirmFinishNoSets: 'لم تؤكد أي مجموعة بعد. لن يُحتسب هذا التمرين ضمن التمارين المكتملة.',
+      sessionQueueTitle: 'قائمة التمارين',
+      exerciseSetsDone: (done, total) => `${done}/${total} مجموعات`,
+      manualConfirmNote: 'لا يتم احتساب أي مجموعة إلا بعد الضغط على زر التأكيد يدوياً.',
+      repsTypeBadge: 'تكرارات',
+      holdTypeBadge: 'ثبات مؤقت',
+      timerHintReady: 'اضغط تشغيل المؤقت عند الاستعداد للثبات.',
+      timerHintRunning: 'حافظ على الوضعية حتى تسمع نغمة الانتهاء.',
+      timerHintPaused: 'المؤقت متوقف مؤقتاً — اضغط استئناف للمتابعة.',
+      sessionActiveNotice: 'يوجد تمرين نشط حالياً. أنهِه أولاً قبل بدء برنامج آخر.',
     },
     stats: {
       title: 'الإحصائيات',
@@ -854,6 +999,80 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       errSaveRoutine: 'Unable to save program.',
       errExerciseName: 'Please enter an exercise name.',
       errSaveExercise: 'Unable to save exercise.',
+      startWorkout: 'Start Workout',
+      resumeWorkout: 'Resume Active Workout',
+      addExerciseToStart: 'Add at least one exercise to start a session.',
+      activeSessionBannerTitle: (name) => `Active workout: ${name}`,
+      activeSessionBannerDesc: 'Resume where you left off or finish it before starting another program.',
+      viewPrograms: 'View Programs',
+      activeWorkoutLabel: 'Active Workout Session',
+      durationLabel: 'Duration',
+      setsLabel: 'Confirmed Sets',
+      overallProgress: 'Overall progress',
+      pausedBadge: 'Paused',
+      emptySessionTitle: 'No exercises are linked to this program.',
+      emptySessionDesc: 'You can finish this session and return to your training programs.',
+      finishSession: 'Finish Session',
+      exerciseOfTotal: (current, total) => `Exercise ${current} of ${total}`,
+      currentSetLabel: 'Current Set',
+      remainingSetsLabel: 'Remaining in exercise',
+      restDurationLabel: (sec) => `Rest duration: ${sec}s`,
+      targetRepsLabel: 'Target for this set',
+      repsUnit: 'reps',
+      actualRepsLabel: 'Actual reps (adjust if needed before confirming)',
+      decreaseReps: 'Decrease reps',
+      increaseReps: 'Increase reps',
+      targetHoldLabel: 'Target hold duration',
+      secondsUnit: 'seconds',
+      startTimer: 'Start Timer',
+      pauseTimer: 'Pause',
+      resumeTimer: 'Resume',
+      repeatTimer: 'Repeat Timer',
+      timerFinishedTitle: 'Hold timer finished!',
+      timerFinishedPrompt: 'Press the checkmark below to confirm this set as completed, or repeat the timer if you did not finish.',
+      timerFinishedShort: 'Time is up — awaiting confirmation',
+      confirmSetBtn: (n) => `Confirm Set ${n}`,
+      skipSetBtn: 'Skip Set',
+      skipExerciseBtn: 'Skip Exercise',
+      previousExerciseBtn: 'Previous',
+      nextExerciseLabel: 'Next exercise',
+      restBetweenSetsTitle: 'Rest between sets',
+      restBeforeNextExerciseTitle: 'Rest before next exercise',
+      restCompleteNotice: 'Rest finished — ready for your next set',
+      upNextSet: (setNum, name) => `Up next: Set ${setNum} — ${name}`,
+      upNextExercise: (name) => `Up next: ${name}`,
+      addRestSeconds: (sec) => `+${sec}s`,
+      skipRest: 'Skip Rest',
+      pauseRest: 'Pause Rest',
+      resumeRest: 'Resume Rest',
+      soundTitle: 'Timer sounds',
+      soundOn: 'Sound on',
+      soundOff: 'Mute sound',
+      volumeLabel: 'Volume',
+      testSound: 'Test sound',
+      allExercisesReachedTitle: 'You reached the end of the scheduled exercises',
+      allExercisesReachedDesc: (confirmed, planned) =>
+        `${confirmed} of ${planned} sets confirmed. Press finish to save this session to your workout history.`,
+      unconfirmedWarning: (skipped) =>
+        `${skipped} ${skipped === 1 ? 'set was' : 'sets were'} skipped or unconfirmed and will not count as completed.`,
+      finishAndSave: 'Finish & Save Workout',
+      pauseWorkout: 'Pause Workout',
+      resumeWorkoutBtn: 'Resume Workout',
+      finishWorkout: 'Finish Workout',
+      confirmFinishTitle: 'Finish Workout',
+      confirmFinishBtn: 'Finish & Save',
+      confirmFinishWithSets: (confirmed, planned) =>
+        `${confirmed} of ${planned} confirmed sets recorded. This workout will be saved to your history.`,
+      confirmFinishNoSets: 'No sets have been confirmed yet. This workout will not count as completed.',
+      sessionQueueTitle: 'Workout Exercises',
+      exerciseSetsDone: (done, total) => `${done}/${total} sets`,
+      manualConfirmNote: 'Sets are only counted after you manually confirm them with the checkmark.',
+      repsTypeBadge: 'Reps',
+      holdTypeBadge: 'Hold Timer',
+      timerHintReady: 'Press Start Timer when you are ready to hold.',
+      timerHintRunning: 'Keep holding until you hear the completion chime.',
+      timerHintPaused: 'Timer paused — press Resume to continue.',
+      sessionActiveNotice: 'A workout is already active. Finish it before starting another program.',
     },
     stats: {
       title: 'Statistics',

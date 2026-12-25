@@ -257,6 +257,8 @@ export default function App() {
               <WorkoutsPage
                 routines={tracker.routines}
                 exercises={tracker.exercises}
+                workoutSessions={tracker.workoutSessions}
+                setLogs={tracker.setLogs}
                 loading={tracker.dataLoading}
                 onCreateRoutine={tracker.createRoutine}
                 onUpdateRoutine={tracker.updateRoutine}
@@ -265,6 +267,10 @@ export default function App() {
                 onUpdateExercise={tracker.updateExercise}
                 onDeleteExercise={tracker.deleteExercise}
                 onReorderExercises={tracker.reorderExercises}
+                onStartSession={tracker.startWorkoutSession}
+                onUpdateSession={tracker.updateWorkoutSession}
+                onLogSet={tracker.logCompletedSet}
+                onFinishSession={tracker.finishWorkoutSession}
               />
             )}
 

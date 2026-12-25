@@ -1,13 +1,23 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Pencil, Play, Plus, Trash2, X } from 'lucide-react';
 import type { ActionResult } from '../hooks/useTrackerData';
-import type { ExerciseType, WorkoutExercise, WorkoutRoutine } from '../types/database';
+import type {
+  ExerciseType,
+  WorkoutExercise,
+  WorkoutRoutine,
+  WorkoutSession,
+  WorkoutSetLog,
+} from '../types/database';
 import { useLanguage } from '../lib/i18n';
+import { playStartSignal, unlockAudio } from '../lib/sound';
+import { ActiveWorkoutPanel } from '../components/ActiveWorkoutPanel';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
 interface WorkoutsPageProps {
   routines: WorkoutRoutine[];
   exercises: WorkoutExercise[];
+  workoutSessions: WorkoutSession[];
+  setLogs: WorkoutSetLog[];
   loading: boolean;
   onCreateRoutine: (input: { name: string; notes: string | null }) => Promise<ActionResult<WorkoutRoutine>>;
   onUpdateRoutine: (id: string, input: { name: string; notes: string | null }) => Promise<ActionResult>;
@@ -38,11 +48,40 @@ interface WorkoutsPageProps {
   ) => Promise<ActionResult>;
   onDeleteExercise: (id: string) => Promise<ActionResult>;
   onReorderExercises: (routineId: string, exerciseId: string, direction: 'up' | 'down') => Promise<ActionResult>;
+  onStartSession: (routine: WorkoutRoutine) => Promise<ActionResult<WorkoutSession>>;
+  onUpdateSession: (
+    id: string,
+    patch: Partial<
+      Pick<WorkoutSession, 'current_exercise_index' | 'current_set_index' | 'elapsed_seconds'>
+    >,
+    silent?: boolean
+  ) => Promise<ActionResult>;
+  onLogSet: (input: {
+    session_id: string;
+    exercise_id: string | null;
+    exercise_name: string;
+    exercise_type: ExerciseType;
+    set_number: number;
+    target_reps: number | null;
+    actual_reps: number | null;
+    duration_seconds: number | null;
+    next_exercise_index: number;
+    next_set_index: number;
+    elapsed_seconds: number;
+    total_sets_completed: number;
+  }) => Promise<ActionResult>;
+  onFinishSession: (
+    sessionId: string,
+    elapsedSeconds: number,
+    totalSetsCompleted: number
+  ) => Promise<ActionResult>;
 }
 
 export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
   routines,
   exercises,
+  workoutSessions,
+  setLogs,
   loading,
   onCreateRoutine,
   onUpdateRoutine,
@@ -51,8 +90,16 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
   onUpdateExercise,
   onDeleteExercise,
   onReorderExercises,
+  onStartSession,
+  onUpdateSession,
+  onLogSet,
+  onFinishSession,
 }) => {
   const { t } = useLanguage();
+
+  const [sessionCollapsed, setSessionCollapsed] = useState(false);
+  const [startingRoutineId, setStartingRoutineId] = useState<string | null>(null);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
 
   // Routine form
   const [routineFormOpen, setRoutineFormOpen] = useState(false);
@@ -92,6 +139,51 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
     }
     return map;
   }, [exercises]);
+
+  const activeSession = useMemo(
+    () => workoutSessions.find((s) => s.status === 'active') ?? null,
+    [workoutSessions]
+  );
+
+  const activeSessionExercises = useMemo(() => {
+    if (!activeSession || !activeSession.routine_id) return [];
+    return exercisesByRoutine.get(activeSession.routine_id) ?? [];
+  }, [activeSession, exercisesByRoutine]);
+
+  const activeSessionLogs = useMemo(() => {
+    if (!activeSession) return [];
+    return setLogs.filter((l) => l.session_id === activeSession.id);
+  }, [activeSession, setLogs]);
+
+  const handleStartRoutine = async (routine: WorkoutRoutine) => {
+    setSessionNotice(null);
+    if (activeSession) {
+      if (activeSession.routine_id === routine.id) {
+        setSessionCollapsed(false);
+        return;
+      }
+      setSessionNotice(t.workouts.sessionActiveNotice);
+      return;
+    }
+    const list = exercisesByRoutine.get(routine.id) ?? [];
+    if (list.length === 0) {
+      setSessionNotice(t.workouts.addExerciseToStart);
+      return;
+    }
+    unlockAudio();
+    setStartingRoutineId(routine.id);
+    try {
+      const res = await onStartSession(routine);
+      if (res.ok) {
+        playStartSignal();
+        setSessionCollapsed(false);
+      } else if (res.error) {
+        setSessionNotice(res.error);
+      }
+    } finally {
+      setStartingRoutineId(null);
+    }
+  };
 
   const resetRoutineForm = () => {
     setRoutineFormOpen(false);
@@ -192,6 +284,30 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
     else setExError(res.error ?? t.workouts.errSaveExercise);
   };
 
+  // Automatically display the active interactive workout session (including after page refresh)
+  if (activeSession && !sessionCollapsed) {
+    return (
+      <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-12">
+        <ActiveWorkoutPanel
+          session={activeSession}
+          exercises={activeSessionExercises}
+          sessionLogs={activeSessionLogs}
+          onLogSet={onLogSet}
+          onUpdateSession={onUpdateSession}
+          onFinishSession={async (sessionId, elapsedSeconds, totalSetsCompleted) => {
+            const res = await onFinishSession(sessionId, elapsedSeconds, totalSetsCompleted);
+            if (res.ok) {
+              setSessionCollapsed(false);
+              setSessionNotice(null);
+            }
+            return res;
+          }}
+          onCollapseToPrograms={() => setSessionCollapsed(true)}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-12">
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.1] pb-5 sm:pb-6">
@@ -214,6 +330,42 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
       </header>
 
       <div className="mt-6 space-y-6">
+        {activeSession && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-600/45 bg-[#1d1215]/95 p-4 backdrop-blur-md sm:p-5">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-white">
+                {t.workouts.activeSessionBannerTitle(activeSession.routine_name)}
+              </p>
+              <p className="mt-1 text-xs text-zinc-300">{t.workouts.activeSessionBannerDesc}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                unlockAudio();
+                setSessionCollapsed(false);
+              }}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-red-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-red-700 whitespace-nowrap"
+            >
+              <Play className="h-3.5 w-3.5" />
+              {t.workouts.resumeWorkout}
+            </button>
+          </div>
+        )}
+
+        {sessionNotice && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-red-900/60 bg-[#221215] px-4 py-3 text-sm text-red-200">
+            <span>{sessionNotice}</span>
+            <button
+              type="button"
+              onClick={() => setSessionNotice(null)}
+              aria-label={t.common.close}
+              className="rounded p-1 text-red-300 hover:bg-red-950/60 hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
         {routineFormOpen && (
           <form
             onSubmit={handleRoutineSubmit}
@@ -315,6 +467,29 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      {(() => {
+                        const isThisActive = activeSession?.routine_id === routine.id;
+                        const blockedByOther = Boolean(activeSession && !isThisActive);
+                        const isStarting = startingRoutineId === routine.id;
+                        return (
+                          <button
+                            type="button"
+                            disabled={isStarting || (!isThisActive && (list.length === 0 || blockedByOther))}
+                            title={
+                              list.length === 0
+                                ? t.workouts.addExerciseToStart
+                                : blockedByOther
+                                  ? t.workouts.sessionActiveNotice
+                                  : undefined
+                            }
+                            onClick={() => void handleStartRoutine(routine)}
+                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-red-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap"
+                          >
+                            <Play className="h-3.5 w-3.5" />
+                            {isThisActive ? t.workouts.resumeWorkout : t.workouts.startWorkout}
+                          </button>
+                        );
+                      })()}
                       <button
                         type="button"
                         onClick={() => {
