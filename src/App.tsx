@@ -67,7 +67,13 @@ export default function App() {
   };
 
   const handleSignOut = async () => {
-    return firebaseAuth.signOut();
+    const res = await firebaseAuth.signOut();
+    if (res.ok) {
+      setShowAuthPage(false);
+      setActivePage('home');
+      syncUrl('home', false);
+    }
+    return res;
   };
 
   const activeNavLabel = showAuthPage
@@ -103,6 +109,8 @@ export default function App() {
           <AuthPage
             user={null}
             authReady={true}
+            externalError={firebaseAuth.redirectError}
+            onClearExternalError={firebaseAuth.clearRedirectError}
             onBackHome={() => handleSelectPage('home')}
             onSignInGoogle={firebaseAuth.signInWithGoogle}
             onSignInEmail={firebaseAuth.signInWithEmail}

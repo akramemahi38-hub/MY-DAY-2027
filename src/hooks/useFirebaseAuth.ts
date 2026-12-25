@@ -1,64 +1,93 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
+  getRedirectResult,
   onAuthStateChanged,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut as firebaseSignOut,
   updateProfile,
   type User,
 } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
-import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../lib/firebase';
+import { auth, db, googleProvider } from '../lib/firebase';
 
 export interface AuthActionResult {
   ok: boolean;
   error?: string;
-  needsEmailProviderSetup?: boolean;
+  redirecting?: boolean;
 }
 
 const MAX_DISPLAY_NAME = 120;
 const MAX_EMAIL = 254;
 const MAX_PHOTO_URL = 1000;
 
-function mapFirebaseAuthError(err: unknown): { message: string; needsEmailProviderSetup?: boolean } {
+function isInIframe(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
+function mapFirebaseAuthError(err: unknown, context: 'email' | 'google' | 'reset' = 'email'): string {
   const code = (err as { code?: string })?.code ?? '';
   switch (code) {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
-      return { message: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' };
+      return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
     case 'auth/email-already-in-use':
-      return { message: 'هذا البريد الإلكتروني مسجل بالفعل. حاول تسجيل الدخول.' };
+      return 'هذا البريد الإلكتروني مسجل بالفعل. حاول تسجيل الدخول بدلاً من إنشاء حساب جديد.';
     case 'auth/weak-password':
-      return { message: 'كلمة المرور ضعيفة. يجب أن تحتوي على 6 أحرف على الأقل.' };
+      return 'كلمة المرور ضعيفة. يجب أن تحتوي على 6 أحرف على الأقل.';
     case 'auth/invalid-email':
-      return { message: 'صيغة البريد الإلكتروني غير صحيحة.' };
+      return 'صيغة البريد الإلكتروني غير صحيحة.';
+    case 'auth/missing-email':
+      return 'يرجى إدخال البريد الإلكتروني.';
+    case 'auth/missing-password':
+      return 'يرجى إدخال كلمة المرور.';
+    case 'auth/user-disabled':
+      return 'تم تعطيل هذا الحساب. تواصل مع الدعم أو استخدم حساباً آخر.';
+    case 'auth/account-exists-with-different-credential':
+      return 'هذا البريد مسجل بالفعل بطريقة دخول أخرى. جرّب تسجيل الدخول بالبريد الإلكتروني وكلمة المرور.';
+    case 'auth/unauthorized-domain': {
+      const host = typeof window !== 'undefined' ? window.location.hostname : 'هذا النطاق';
+      return `النطاق (${host}) غير مضاف ضمن النطاقات المصرح بها في Firebase. أضفه من: Firebase Console > Authentication > Settings > Authorized domains.`;
+    }
     case 'auth/too-many-requests':
-      return { message: 'محاولات كثيرة متتالية. انتظر قليلاً ثم أعد المحاولة.' };
+      return 'محاولات كثيرة متتالية. انتظر قليلاً ثم أعد المحاولة.';
     case 'auth/popup-closed-by-user':
+      return 'تم إغلاق نافذة تسجيل الدخول بحساب Google قبل إتمام العملية.';
     case 'auth/cancelled-popup-request':
-      return { message: 'تم إغلاق نافذة تسجيل الدخول قبل إتمام العملية.' };
+      return 'تم إلغاء طلب تسجيل الدخول السابق. حاول مرة أخرى.';
     case 'auth/popup-blocked':
-      return { message: 'قام المتصفح بحجب نافذة Google. اسمح بالنوافذ المنبثقة ثم أعد المحاولة.' };
+      return 'قام المتصفح بحجب نافذة Google المنبثقة. اسمح بالنوافذ المنبثقة لهذا الموقع أو استخدم البريد الإلكتروني وكلمة المرور.';
     case 'auth/operation-not-allowed':
-      return {
-        message: 'طريقة الدخول بالبريد وكلمة المرور غير مفعّلة في لوحة Firebase بعد. فعّلها من Authentication > Sign-in method > Email/Password.',
-        needsEmailProviderSetup: true,
-      };
+      return context === 'google'
+        ? 'تسجيل الدخول بحساب Google غير مفعّل في لوحة Firebase. فعّله من: Authentication > Sign-in method > Google.'
+        : 'تسجيل الدخول بالبريد الإلكتروني وكلمة المرور غير مفعّل في لوحة Firebase. فعّله من: Authentication > Sign-in method > Email/Password.';
     case 'auth/network-request-failed':
-      return { message: 'تعذر الاتصال بخدمة المصادقة. تحقق من اتصال الإنترنت.' };
+      return 'تعذر الاتصال بخدمة المصادقة. تحقق من اتصال الإنترنت ثم أعد المحاولة.';
+    case 'auth/invalid-api-key':
+      return 'مفتاح إعداد Firebase غير صالح. تحقق من ملف firebase-applet-config.json.';
     default:
-      return { message: err instanceof Error ? err.message : 'حدث خطأ غير متوقع أثناء المصادقة.' };
+      return err instanceof Error ? err.message : 'حدث خطأ غير متوقع أثناء المصادقة.';
   }
 }
 
-async function syncUserProfile(user: User, provider: 'google.com' | 'password', explicitName?: string): Promise<void> {
+async function syncUserProfileSafe(
+  user: User,
+  provider: 'google.com' | 'password',
+  explicitName?: string
+): Promise<void> {
   const ref = doc(db, 'users', user.uid);
-  const path = `users/${user.uid}`;
   const email = (user.email ?? '').slice(0, MAX_EMAIL);
-  const displayName = (explicitName ?? user.displayName ?? email.split('@')[0] ?? '').trim().slice(0, MAX_DISPLAY_NAME);
+  const displayName = (explicitName ?? user.displayName ?? email.split('@')[0] ?? '')
+    .trim()
+    .slice(0, MAX_DISPLAY_NAME);
   const photoURL = user.photoURL ? user.photoURL.slice(0, MAX_PHOTO_URL) : null;
 
   try {
@@ -83,73 +112,113 @@ async function syncUserProfile(user: User, provider: 'google.com' | 'password', 
       });
     }
   } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, path);
+    // Do not block a successful Firebase Authentication login if Firestore profile sync encounters a transient error
+    console.warn('Firestore profile sync skipped:', err instanceof Error ? err.message : String(err));
   }
 }
 
 export function useFirebaseAuth() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [redirectError, setRedirectError] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
+
+    // Recover any Google signInWithRedirect result or error when returning to the app
+    void getRedirectResult(auth)
+      .then((result) => {
+        if (!active || !result?.user) return;
+        const usedGoogle = result.user.providerData.some((p) => p.providerId === 'google.com');
+        void syncUserProfileSafe(result.user, usedGoogle ? 'google.com' : 'password');
+      })
+      .catch((err) => {
+        if (!active) return;
+        setRedirectError(mapFirebaseAuthError(err, 'google'));
+      });
+
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
+      if (!active) return;
       setUser(nextUser);
       setAuthReady(true);
     });
-    return unsubscribe;
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+
+  const clearRedirectError = useCallback(() => {
+    setRedirectError(null);
   }, []);
 
   const signInWithGoogle = useCallback(async (): Promise<AuthActionResult> => {
+    setRedirectError(null);
     try {
       const cred = await signInWithPopup(auth, googleProvider);
-      await syncUserProfile(cred.user, 'google.com');
+      await syncUserProfileSafe(cred.user, 'google.com');
       return { ok: true };
     } catch (err) {
-      const mapped = mapFirebaseAuthError(err);
-      return { ok: false, error: mapped.message, needsEmailProviderSetup: mapped.needsEmailProviderSetup };
+      const code = (err as { code?: string })?.code ?? '';
+      // On standalone hosts (like GitHub Pages), fall back to redirect when a popup is blocked
+      if (code === 'auth/popup-blocked' && !isInIframe()) {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return { ok: true, redirecting: true };
+        } catch (redirectErr) {
+          return { ok: false, error: mapFirebaseAuthError(redirectErr, 'google') };
+        }
+      }
+      return { ok: false, error: mapFirebaseAuthError(err, 'google') };
     }
   }, []);
 
   const signInWithEmail = useCallback(async (email: string, password: string): Promise<AuthActionResult> => {
+    setRedirectError(null);
     try {
       const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-      await syncUserProfile(cred.user, 'password');
+      await syncUserProfileSafe(cred.user, 'password');
       return { ok: true };
     } catch (err) {
-      const mapped = mapFirebaseAuthError(err);
-      return { ok: false, error: mapped.message, needsEmailProviderSetup: mapped.needsEmailProviderSetup };
+      return { ok: false, error: mapFirebaseAuthError(err, 'email') };
     }
   }, []);
 
   const signUpWithEmail = useCallback(
     async (name: string, email: string, password: string): Promise<AuthActionResult> => {
+      setRedirectError(null);
       try {
         const cleanName = name.trim().slice(0, MAX_DISPLAY_NAME);
         const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
         if (cleanName) {
-          await updateProfile(cred.user, { displayName: cleanName });
+          try {
+            await updateProfile(cred.user, { displayName: cleanName });
+          } catch {
+            // Profile display name update is non-critical
+          }
         }
-        await syncUserProfile(cred.user, 'password', cleanName);
+        await syncUserProfileSafe(cred.user, 'password', cleanName);
         return { ok: true };
       } catch (err) {
-        const mapped = mapFirebaseAuthError(err);
-        return { ok: false, error: mapped.message, needsEmailProviderSetup: mapped.needsEmailProviderSetup };
+        return { ok: false, error: mapFirebaseAuthError(err, 'email') };
       }
     },
     []
   );
 
   const resetPassword = useCallback(async (email: string): Promise<AuthActionResult> => {
+    setRedirectError(null);
     try {
       await sendPasswordResetEmail(auth, email.trim());
       return { ok: true };
     } catch (err) {
-      const mapped = mapFirebaseAuthError(err);
-      return { ok: false, error: mapped.message };
+      return { ok: false, error: mapFirebaseAuthError(err, 'reset') };
     }
   }, []);
 
   const signOut = useCallback(async (): Promise<AuthActionResult> => {
+    setRedirectError(null);
     try {
       await firebaseSignOut(auth);
       return { ok: true };
@@ -161,6 +230,8 @@ export function useFirebaseAuth() {
   return {
     user,
     authReady,
+    redirectError,
+    clearRedirectError,
     signInWithGoogle,
     signInWithEmail,
     signUpWithEmail,
