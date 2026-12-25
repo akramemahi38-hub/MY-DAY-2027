@@ -73,8 +73,40 @@ export default function App() {
     ? 'الحساب'
     : NAV_ITEMS.find((item) => item.id === activePage)?.label ?? 'الرئيسية';
 
-  const hasActiveWorkout = tracker.workoutSessions.some((s) => s.status === 'active');
-  const showAuthPrompt = !showAuthPage && activePage !== 'home' && firebaseAuth.authReady && !firebaseAuth.user;
+  // Strict auth gate: nobody can enter the app before signing in or creating an account
+  if (!firebaseAuth.authReady) {
+    return (
+      <div
+        dir="rtl"
+        className="flex min-h-dvh flex-col items-center justify-center bg-[#080809] text-[#f5f5f4]"
+      >
+        <p dir="ltr" className="font-display text-2xl font-light tracking-[0.22em]">
+          My <span className="font-medium text-red-600">Day</span>
+        </p>
+        <div
+          aria-label="جاري التحقق من الحساب"
+          className="mt-6 h-6 w-6 animate-spin rounded-full border-2 border-[#27272e] border-t-red-600"
+        />
+      </div>
+    );
+  }
+
+  if (!firebaseAuth.user) {
+    return (
+      <div dir="rtl" className="min-h-dvh bg-[#080809] text-[#f5f5f4]">
+        <AuthPage
+          user={null}
+          authReady={true}
+          onBackHome={() => handleSelectPage('home')}
+          onSignInGoogle={firebaseAuth.signInWithGoogle}
+          onSignInEmail={firebaseAuth.signInWithEmail}
+          onSignUpEmail={firebaseAuth.signUpWithEmail}
+          onResetPassword={firebaseAuth.resetPassword}
+          onSignOut={handleSignOut}
+        />
+      </div>
+    );
+  }
 
   return (
     <div dir="rtl" className="min-h-dvh bg-[#080809] text-[#f5f5f4]">
@@ -89,7 +121,7 @@ export default function App() {
           void handleSignOut();
         }}
         onOpenReminders={() => setRemindersOpen(true)}
-        hasActiveWorkout={hasActiveWorkout}
+        hasActiveWorkout={false}
       />
 
       {/* Mobile Header */}
@@ -131,21 +163,6 @@ export default function App() {
           />
         ) : (
           <>
-            {showAuthPrompt && (
-              <div className="mx-auto max-w-5xl px-5 pt-6 sm:px-8">
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#27272e] bg-[#111114] px-4 py-3 text-sm text-zinc-300">
-                  <span>سجّل الدخول بحسابك لحفظ بياناتك الخاصة تلقائياً في Firebase.</span>
-                  <button
-                    type="button"
-                    onClick={handleOpenAuth}
-                    className="min-h-[36px] rounded-lg bg-red-600 px-4 text-xs font-medium text-white hover:bg-red-700 whitespace-nowrap"
-                  >
-                    تسجيل الدخول
-                  </button>
-                </div>
-              </div>
-            )}
-
             {activePage !== 'home' && tracker.loadError && (
               <div className="mx-auto max-w-5xl px-5 pt-4 sm:px-8">
                 <div className="flex items-start justify-between gap-3 rounded-xl border border-red-900/60 bg-[#1a0b0d] px-4 py-3 text-sm text-red-200">
@@ -161,7 +178,7 @@ export default function App() {
               </div>
             )}
 
-            {activePage === 'home' && <HomePage />}
+            {activePage === 'home' && <HomePage onGoToHabits={() => handleSelectPage('habits')} />}
 
             {activePage === 'habits' && (
               <HabitsPage
@@ -179,8 +196,6 @@ export default function App() {
               <WorkoutsPage
                 routines={tracker.routines}
                 exercises={tracker.exercises}
-                sessions={tracker.workoutSessions}
-                setLogs={tracker.setLogs}
                 loading={tracker.dataLoading}
                 onCreateRoutine={tracker.createRoutine}
                 onUpdateRoutine={tracker.updateRoutine}
@@ -189,11 +204,6 @@ export default function App() {
                 onUpdateExercise={tracker.updateExercise}
                 onDeleteExercise={tracker.deleteExercise}
                 onReorderExercises={tracker.reorderExercises}
-                onStartSession={tracker.startWorkoutSession}
-                onUpdateSession={tracker.updateWorkoutSession}
-                onLogSet={tracker.logCompletedSet}
-                onFinishSession={tracker.finishWorkoutSession}
-                onDeleteSession={tracker.deleteWorkoutSession}
               />
             )}
 
@@ -219,7 +229,7 @@ export default function App() {
       <RemindersDrawer
         open={remindersOpen}
         onClose={() => setRemindersOpen(false)}
-        isAuthenticated={Boolean(firebaseAuth.user)}
+        isAuthenticated={true}
         prefs={tracker.notifPrefs}
         savedTokens={tracker.fcmTokens}
         onSavePrefs={tracker.saveNotificationPreferences}

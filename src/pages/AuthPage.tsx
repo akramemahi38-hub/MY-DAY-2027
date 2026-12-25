@@ -135,14 +135,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       </div>
 
       <div className="relative w-full max-w-md">
-        <button
-          type="button"
-          onClick={onBackHome}
-          className="mb-6 inline-flex items-center gap-2 text-sm text-zinc-400 transition-colors hover:text-white"
-        >
-          <ArrowRight className="h-4 w-4" />
-          العودة إلى الرئيسية
-        </button>
+        {user && (
+          <button
+            type="button"
+            onClick={onBackHome}
+            className="mb-6 inline-flex items-center gap-2 text-sm text-zinc-400 transition-colors hover:text-white"
+          >
+            <ArrowRight className="h-4 w-4" />
+            العودة إلى الرئيسية
+          </button>
+        )}
 
         <div className="rounded-2xl border border-[#222228] bg-[#0e0e11] p-7 shadow-2xl sm:p-8">
           <div className="text-center">
