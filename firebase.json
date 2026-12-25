@@ -1,0 +1,9 @@
+{
+  "firestore": {
+    "database": "ai-studio-myday-c71eece3-c2df-47ce-a4eb-1d48cbd7c912",
+    "rules": "firestore.rules"
+  },
+  "functions": {
+    "source": "functions"
+  }
+}

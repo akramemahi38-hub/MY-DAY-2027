@@ -1,0 +1,198 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private profile record for an authenticated My Day user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 1000 },
+        "provider": { "type": "string", "enum": ["google.com", "password"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "provider", "createdAt", "updatedAt"]
+    },
+    "Habit": {
+      "title": "Habit",
+      "description": "User-defined daily or custom-schedule habit.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "frequency": { "type": "string", "enum": ["daily", "custom"] },
+        "days_of_week": { "type": "array", "description": "Weekday indexes 0-6 (max 7)." },
+        "reminder_enabled": { "type": "boolean" },
+        "reminder_time": { "type": "string", "maxLength": 8 },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "frequency", "days_of_week", "reminder_enabled", "archived", "createdAt", "updatedAt"]
+    },
+    "HabitCompletion": {
+      "title": "HabitCompletion",
+      "description": "Single completion record for one habit on one local date.",
+      "type": "object",
+      "properties": {
+        "habit_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "completed_date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["habit_id", "completed_date", "createdAt"]
+    },
+    "WorkoutRoutine": {
+      "title": "WorkoutRoutine",
+      "description": "User-created workout routine.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "createdAt", "updatedAt"]
+    },
+    "WorkoutExercise": {
+      "title": "WorkoutExercise",
+      "description": "Exercise configuration inside a workout routine.",
+      "type": "object",
+      "properties": {
+        "routine_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "exercise_type": { "type": "string", "enum": ["reps", "timed"] },
+        "sets_count": { "type": "integer" },
+        "target_reps": { "type": "array", "description": "Per-set target reps (max 50)." },
+        "duration_seconds": { "type": "integer" },
+        "rest_between_sets_seconds": { "type": "integer" },
+        "rest_between_exercises_seconds": { "type": "integer" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "position": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "routine_id",
+        "name",
+        "exercise_type",
+        "sets_count",
+        "target_reps",
+        "rest_between_sets_seconds",
+        "rest_between_exercises_seconds",
+        "position",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkoutSession": {
+      "title": "WorkoutSession",
+      "description": "Active or completed workout session record.",
+      "type": "object",
+      "properties": {
+        "routine_id": { "type": "string", "maxLength": 128 },
+        "routine_name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "status": { "type": "string", "enum": ["active", "completed", "abandoned"] },
+        "started_at": { "type": "string", "format": "date-time" },
+        "completed_at": { "type": "string", "format": "date-time" },
+        "current_exercise_index": { "type": "integer" },
+        "current_set_index": { "type": "integer" },
+        "elapsed_seconds": { "type": "integer" },
+        "total_sets_completed": { "type": "integer" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "routine_name",
+        "status",
+        "started_at",
+        "current_exercise_index",
+        "current_set_index",
+        "elapsed_seconds",
+        "total_sets_completed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkoutSetLog": {
+      "title": "WorkoutSetLog",
+      "description": "Individual confirmed completed set belonging to a workout session.",
+      "type": "object",
+      "properties": {
+        "session_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exercise_id": { "type": "string", "maxLength": 128 },
+        "exercise_name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "exercise_type": { "type": "string", "enum": ["reps", "timed"] },
+        "set_number": { "type": "integer" },
+        "target_reps": { "type": "integer" },
+        "actual_reps": { "type": "integer" },
+        "duration_seconds": { "type": "integer" },
+        "completed_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["session_id", "exercise_name", "exercise_type", "set_number", "completed_at"]
+    },
+    "NotificationPreferences": {
+      "title": "NotificationPreferences",
+      "description": "User daily incomplete-habit reminder settings.",
+      "type": "object",
+      "properties": {
+        "daily_reminder_enabled": { "type": "boolean" },
+        "daily_reminder_time": { "type": "string", "minLength": 5, "maxLength": 8 },
+        "timezone": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["daily_reminder_enabled", "daily_reminder_time", "timezone", "updatedAt"]
+    },
+    "FcmToken": {
+      "title": "FcmToken",
+      "description": "Firebase Cloud Messaging device registration token.",
+      "type": "object",
+      "properties": {
+        "token": { "type": "string", "minLength": 10, "maxLength": 1024 },
+        "user_agent": { "type": "string", "maxLength": 512 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["token", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/habits/{habitId}": {
+      "schema": { "$ref": "#/entities/Habit" },
+      "description": "User habits."
+    },
+    "/users/{userId}/habit_completions/{completionId}": {
+      "schema": { "$ref": "#/entities/HabitCompletion" },
+      "description": "Habit completion records keyed deterministically by habitId_date."
+    },
+    "/users/{userId}/workout_routines/{routineId}": {
+      "schema": { "$ref": "#/entities/WorkoutRoutine" },
+      "description": "Custom workout routines."
+    },
+    "/users/{userId}/workout_exercises/{exerciseId}": {
+      "schema": { "$ref": "#/entities/WorkoutExercise" },
+      "description": "Ordered exercises inside workout routines."
+    },
+    "/users/{userId}/workout_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/WorkoutSession" },
+      "description": "Active and completed workout sessions."
+    },
+    "/users/{userId}/workout_set_logs/{logId}": {
+      "schema": { "$ref": "#/entities/WorkoutSetLog" },
+      "description": "Confirmed completed sets for workout sessions."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/NotificationPreferences" },
+      "description": "Private notification preferences document."
+    },
+    "/users/{userId}/fcm_tokens/{tokenId}": {
+      "schema": { "$ref": "#/entities/FcmToken" },
+      "description": "Registered FCM Web Push tokens per user device."
+    }
+  }
+}

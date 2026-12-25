@@ -1,0 +1,385 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptInt(data, key, minVal, maxVal) {
+      return !(key in data) || data[key] == null || (data[key] is int && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'provider', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'provider', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.email is string && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() <= 120
+        && isOptString(data, 'photoURL', 1000)
+        && data.provider is string && data.provider in ['google.com', 'password']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHabit(data) {
+      return data.keys().hasAll(['name', 'frequency', 'days_of_week', 'reminder_enabled', 'archived', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'frequency', 'days_of_week', 'reminder_enabled', 'reminder_time', 'archived', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.frequency is string && data.frequency in ['daily', 'custom']
+        && data.days_of_week is list && data.days_of_week.size() >= 1 && data.days_of_week.size() <= 7
+        && data.days_of_week[0] is int && data.days_of_week[0] >= 0 && data.days_of_week[0] <= 6
+        && data.reminder_enabled is bool
+        && isOptString(data, 'reminder_time', 8)
+        && data.archived is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHabitCompletion(data) {
+      return data.keys().hasAll(['habit_id', 'completed_date', 'createdAt'])
+        && data.keys().hasOnly(['habit_id', 'completed_date', 'createdAt'])
+        && isValidId(data.habit_id)
+        && data.completed_date is string && data.completed_date.size() == 10 && data.completed_date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRoutine(data) {
+      return data.keys().hasAll(['name', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'notes', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && isOptString(data, 'notes', 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExercise(data) {
+      return data.keys().hasAll([
+          'routine_id', 'name', 'exercise_type', 'sets_count', 'target_reps',
+          'rest_between_sets_seconds', 'rest_between_exercises_seconds', 'position',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'routine_id', 'name', 'exercise_type', 'sets_count', 'target_reps',
+          'duration_seconds', 'rest_between_sets_seconds', 'rest_between_exercises_seconds',
+          'notes', 'position', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.routine_id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.exercise_type is string && data.exercise_type in ['reps', 'timed']
+        && data.sets_count is int && data.sets_count >= 1 && data.sets_count <= 50
+        && data.target_reps is list && data.target_reps.size() >= 1 && data.target_reps.size() <= 50
+        && data.target_reps[0] is int && data.target_reps[0] >= 1 && data.target_reps[0] <= 10000
+        && isOptInt(data, 'duration_seconds', 1, 86400)
+        && data.rest_between_sets_seconds is int && data.rest_between_sets_seconds >= 0 && data.rest_between_sets_seconds <= 3600
+        && data.rest_between_exercises_seconds is int && data.rest_between_exercises_seconds >= 0 && data.rest_between_exercises_seconds <= 3600
+        && isOptString(data, 'notes', 1000)
+        && data.position is int && data.position >= 0 && data.position <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSession(data) {
+      return data.keys().hasAll([
+          'routine_name', 'status', 'started_at', 'current_exercise_index',
+          'current_set_index', 'elapsed_seconds', 'total_sets_completed', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'routine_id', 'routine_name', 'status', 'started_at', 'completed_at',
+          'current_exercise_index', 'current_set_index', 'elapsed_seconds',
+          'total_sets_completed', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isOptString(data, 'routine_id', 128)
+        && data.routine_name is string && data.routine_name.size() >= 1 && data.routine_name.size() <= 160
+        && data.status is string && data.status in ['active', 'completed', 'abandoned']
+        && data.started_at is string && data.started_at.size() <= 40
+        && isOptString(data, 'completed_at', 40)
+        && data.current_exercise_index is int && data.current_exercise_index >= 0 && data.current_exercise_index <= 500
+        && data.current_set_index is int && data.current_set_index >= 0 && data.current_set_index <= 100
+        && data.elapsed_seconds is int && data.elapsed_seconds >= 0 && data.elapsed_seconds <= 86400
+        && data.total_sets_completed is int && data.total_sets_completed >= 0 && data.total_sets_completed <= 500
+        && isOptString(data, 'notes', 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSetLog(data) {
+      return data.keys().hasAll(['session_id', 'exercise_name', 'exercise_type', 'set_number', 'completed_at'])
+        && data.keys().hasOnly(['session_id', 'exercise_id', 'exercise_name', 'exercise_type', 'set_number', 'target_reps', 'actual_reps', 'duration_seconds', 'completed_at'])
+        && isValidId(data.session_id)
+        && isOptString(data, 'exercise_id', 128)
+        && data.exercise_name is string && data.exercise_name.size() >= 1 && data.exercise_name.size() <= 160
+        && data.exercise_type is string && data.exercise_type in ['reps', 'timed']
+        && data.set_number is int && data.set_number >= 1 && data.set_number <= 100
+        && isOptInt(data, 'target_reps', 0, 10000)
+        && isOptInt(data, 'actual_reps', 0, 10000)
+        && isOptInt(data, 'duration_seconds', 0, 86400)
+        && data.completed_at is string && data.completed_at.size() <= 40;
+    }
+
+    function isValidNotificationPrefs(data) {
+      return data.keys().hasAll(['daily_reminder_enabled', 'daily_reminder_time', 'timezone', 'updatedAt'])
+        && data.keys().hasOnly(['daily_reminder_enabled', 'daily_reminder_time', 'timezone', 'updatedAt'])
+        && data.daily_reminder_enabled is bool
+        && data.daily_reminder_time is string && data.daily_reminder_time.size() >= 5 && data.daily_reminder_time.size() <= 8
+        && data.timezone is string && data.timezone.size() >= 1 && data.timezone.size() <= 80
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFcmToken(data) {
+      return data.keys().hasAll(['token', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['token', 'user_agent', 'createdAt', 'updatedAt'])
+        && data.token is string && data.token.size() >= 10 && data.token.size() <= 1024
+        && isOptString(data, 'user_agent', 512)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // USER PROFILE (PII strictly owner-only — no list allowed)
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'email', 'provider', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // -----------------------------------------------------------------------
+      // HABITS
+      // -----------------------------------------------------------------------
+      match /habits/{habitId} {
+        allow get: if isOwner(userId) && isValidId(habitId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(habitId)
+          && isValidHabit(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId)
+          && isValidId(habitId)
+          && isValidHabit(incoming())
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'frequency', 'days_of_week', 'reminder_enabled', 'reminder_time', 'archived', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(habitId);
+      }
+
+      // -----------------------------------------------------------------------
+      // HABIT COMPLETIONS
+      // -----------------------------------------------------------------------
+      match /habit_completions/{completionId} {
+        allow get: if isOwner(userId) && isValidId(completionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(completionId)
+          && isValidHabitCompletion(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId)/habits/$(incoming().habit_id));
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(completionId);
+      }
+
+      // -----------------------------------------------------------------------
+      // WORKOUT ROUTINES
+      // -----------------------------------------------------------------------
+      match /workout_routines/{routineId} {
+        allow get: if isOwner(userId) && isValidId(routineId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(routineId)
+          && isValidRoutine(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId)
+          && isValidId(routineId)
+          && isValidRoutine(incoming())
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'notes', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(routineId);
+      }
+
+      // -----------------------------------------------------------------------
+      // WORKOUT EXERCISES
+      // -----------------------------------------------------------------------
+      match /workout_exercises/{exerciseId} {
+        allow get: if isOwner(userId) && isValidId(exerciseId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(exerciseId)
+          && isValidExercise(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId)/workout_routines/$(incoming().routine_id));
+
+        allow update: if isOwner(userId)
+          && isValidId(exerciseId)
+          && isValidExercise(incoming())
+          && incoming().routine_id == existing().routine_id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'exercise_type', 'sets_count', 'target_reps', 'duration_seconds',
+            'rest_between_sets_seconds', 'rest_between_exercises_seconds', 'notes', 'position', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(exerciseId);
+      }
+
+      // -----------------------------------------------------------------------
+      // WORKOUT SESSIONS (Terminal state locked once completed or abandoned)
+      // -----------------------------------------------------------------------
+      match /workout_sessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(sessionId)
+          && isValidSession(incoming())
+          && incoming().status == 'active'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId)
+          && isValidId(sessionId)
+          && isValidSession(incoming())
+          && existing().status == 'active'
+          && incoming().routine_name == existing().routine_name
+          && incoming().started_at == existing().started_at
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (incoming().status == 'active' && incoming().diff(existing()).affectedKeys().hasOnly([
+              'current_exercise_index', 'current_set_index', 'elapsed_seconds', 'total_sets_completed', 'notes', 'updatedAt'
+            ])) ||
+            (incoming().status in ['completed', 'abandoned'] && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'completed_at', 'elapsed_seconds', 'total_sets_completed', 'notes', 'updatedAt'
+            ]))
+          );
+
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+
+      // -----------------------------------------------------------------------
+      // WORKOUT SET LOGS
+      // -----------------------------------------------------------------------
+      match /workout_set_logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(logId)
+          && isValidSetLog(incoming())
+          && exists(/databases/$(database)/documents/users/$(userId)/workout_sessions/$(incoming().session_id));
+
+        allow update: if isOwner(userId)
+          && isValidId(logId)
+          && isValidSetLog(incoming())
+          && incoming().session_id == existing().session_id
+          && incoming().exercise_name == existing().exercise_name
+          && incoming().set_number == existing().set_number
+          && incoming().diff(existing()).affectedKeys().hasOnly(['actual_reps', 'duration_seconds', 'completed_at']);
+
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      // -----------------------------------------------------------------------
+      // NOTIFICATION PREFERENCES
+      // -----------------------------------------------------------------------
+      match /preferences/{prefId} {
+        allow get: if isOwner(userId) && isValidId(prefId) && prefId == 'notifications';
+        allow list: if false;
+
+        allow create, update: if isOwner(userId)
+          && isValidId(prefId)
+          && prefId == 'notifications'
+          && isValidNotificationPrefs(incoming())
+          && incoming().updatedAt == request.time;
+
+        allow delete: if isOwner(userId) && prefId == 'notifications';
+      }
+
+      // -----------------------------------------------------------------------
+      // FCM TOKENS
+      // -----------------------------------------------------------------------
+      match /fcm_tokens/{tokenId} {
+        allow get: if isOwner(userId) && isValidId(tokenId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(tokenId)
+          && isValidFcmToken(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId)
+          && isValidId(tokenId)
+          && isValidFcmToken(incoming())
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['token', 'user_agent', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(tokenId);
+      }
+
+      // -----------------------------------------------------------------------
+      // NOTIFICATION LOGS (Written exclusively by Firebase Cloud Functions Admin SDK)
+      // -----------------------------------------------------------------------
+      match /notification_logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if false;
+        allow write: if false;
+      }
+    }
+  }
+}

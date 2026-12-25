@@ -1,0 +1,6 @@
+{
+  "name": "My Day — متتبع العادات",
+  "description": "تطبيق عربي بسيط وعصري لتتبع العادات اليومية والرياضة والإحصائيات مع حفظ تلقائي عبر Firebase وتنبيهات الويب.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
