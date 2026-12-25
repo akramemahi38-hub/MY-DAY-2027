@@ -132,10 +132,10 @@ export const RemindersDrawer: React.FC<RemindersDrawerProps> = ({
       onClick={onClose}
     >
       <div
-        className="flex h-full w-full max-w-md flex-col border-l border-[#222228] bg-[#0e0e11] shadow-2xl"
+        className="flex h-full w-full max-w-md flex-col border-l border-white/[0.09] bg-[#0d0d11]/92 backdrop-blur-xl shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[#222228] px-6 py-5">
+        <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4 sm:px-6 sm:py-5">
           <div className="flex items-center gap-2.5">
             <Bell className="h-5 w-5 text-red-500" />
             <h2 className="text-base font-semibold text-[#f5f5f4]">التذكيرات وإشعارات Firebase</h2>

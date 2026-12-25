@@ -7,6 +7,7 @@ import { registerServiceWorker } from './lib/push';
 import { NAV_ITEMS, Sidebar } from './components/Sidebar';
 import { SaveStatusBar } from './components/SaveStatusBar';
 import { RemindersDrawer } from './components/RemindersDrawer';
+import { AppBackground } from './components/AppBackground';
 import { HomePage } from './pages/HomePage';
 import { HabitsPage } from './pages/HabitsPage';
 import { WorkoutsPage } from './pages/WorkoutsPage';
@@ -78,38 +79,49 @@ export default function App() {
     return (
       <div
         dir="rtl"
-        className="flex min-h-dvh flex-col items-center justify-center bg-[#080809] text-[#f5f5f4]"
+        className="relative flex min-h-dvh flex-col items-center justify-center bg-[#080809] text-[#f5f5f4]"
       >
-        <p dir="ltr" className="font-display text-2xl font-light tracking-[0.22em]">
-          My <span className="font-medium text-red-600">Day</span>
-        </p>
-        <div
-          aria-label="جاري التحقق من الحساب"
-          className="mt-6 h-6 w-6 animate-spin rounded-full border-2 border-[#27272e] border-t-red-600"
-        />
+        <AppBackground intensity="hero" />
+        <div className="relative z-10 flex flex-col items-center">
+          <p dir="ltr" className="font-display text-2xl font-light tracking-[0.22em] drop-shadow-[0_6px_24px_rgba(0,0,0,0.8)]">
+            My <span className="font-medium text-red-600">Day</span>
+          </p>
+          <div
+            aria-label="جاري التحقق من الحساب"
+            className="mt-6 h-6 w-6 animate-spin rounded-full border-2 border-white/15 border-t-red-600"
+          />
+        </div>
       </div>
     );
   }
 
   if (!firebaseAuth.user) {
     return (
-      <div dir="rtl" className="min-h-dvh bg-[#080809] text-[#f5f5f4]">
-        <AuthPage
-          user={null}
-          authReady={true}
-          onBackHome={() => handleSelectPage('home')}
-          onSignInGoogle={firebaseAuth.signInWithGoogle}
-          onSignInEmail={firebaseAuth.signInWithEmail}
-          onSignUpEmail={firebaseAuth.signUpWithEmail}
-          onResetPassword={firebaseAuth.resetPassword}
-          onSignOut={handleSignOut}
-        />
+      <div dir="rtl" className="relative min-h-dvh bg-[#080809] text-[#f5f5f4]">
+        <AppBackground intensity="hero" />
+        <div className="relative z-10">
+          <AuthPage
+            user={null}
+            authReady={true}
+            onBackHome={() => handleSelectPage('home')}
+            onSignInGoogle={firebaseAuth.signInWithGoogle}
+            onSignInEmail={firebaseAuth.signInWithEmail}
+            onSignUpEmail={firebaseAuth.signUpWithEmail}
+            onResetPassword={firebaseAuth.resetPassword}
+            onSignOut={handleSignOut}
+          />
+        </div>
       </div>
     );
   }
 
   return (
-    <div dir="rtl" className="min-h-dvh bg-[#080809] text-[#f5f5f4]">
+    <div dir="rtl" className="relative min-h-dvh bg-[#080809] text-[#f5f5f4]">
+      <AppBackground
+        intensity={!showAuthPage && activePage === 'home' ? 'hero' : 'content'}
+        offsetForSidebar={true}
+      />
+
       <Sidebar
         activePage={showAuthPage ? 'home' : activePage}
         onSelectPage={handleSelectPage}
@@ -125,12 +137,12 @@ export default function App() {
       />
 
       {/* Mobile Header */}
-      <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-[#1d1d22] bg-[#080809]/95 px-4 backdrop-blur-md lg:hidden">
+      <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-white/[0.07] bg-[#080809]/82 px-3 backdrop-blur-xl sm:px-4 lg:hidden">
         <button
           type="button"
           onClick={() => setMobileMenuOpen(true)}
           aria-label="فتح القائمة"
-          className="flex h-10 w-10 items-center justify-center rounded-lg text-zinc-300 hover:bg-zinc-900 hover:text-white"
+          className="flex h-10 w-10 items-center justify-center rounded-lg text-zinc-200 transition-colors hover:bg-white/[0.07] hover:text-white"
         >
           <Menu className="h-5 w-5" />
         </button>
@@ -143,13 +155,13 @@ export default function App() {
           type="button"
           onClick={() => setRemindersOpen(true)}
           aria-label="التذكيرات"
-          className="flex h-10 w-10 items-center justify-center rounded-lg text-zinc-300 hover:bg-zinc-900 hover:text-white"
+          className="flex h-10 w-10 items-center justify-center rounded-lg text-zinc-200 transition-colors hover:bg-white/[0.07] hover:text-white"
         >
           <Bell className="h-5 w-5" />
         </button>
       </header>
 
-      <main className="min-h-dvh lg:mr-64">
+      <main className="relative z-10 min-h-[calc(100dvh-3.5rem)] lg:mr-64 lg:min-h-dvh">
         {showAuthPage ? (
           <AuthPage
             user={firebaseAuth.user}

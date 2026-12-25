@@ -20,13 +20,17 @@
     color: #f5f5f4;
     font-family: var(--font-arabic);
     color-scheme: dark;
+    max-width: 100%;
+    overflow-x: hidden;
   }
 
   body {
     background-color: #080809;
     color: #f5f5f4;
     min-height: 100dvh;
+    max-width: 100%;
     overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
   }
 
   /* Subtle dark scrollbars */

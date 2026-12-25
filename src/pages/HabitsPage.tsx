@@ -167,8 +167,8 @@ export const HabitsPage: React.FC<HabitsPageProps> = ({
   };
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-5 py-8 sm:px-8 lg:py-12">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[#1d1d22] pb-6">
+    <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-12">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5 sm:pb-6">
         <div>
           <h1 className="text-2xl font-semibold text-[#f5f5f4] sm:text-3xl">العادات اليومية</h1>
           <p className="mt-1.5 text-sm text-zinc-400">
@@ -198,12 +198,12 @@ export const HabitsPage: React.FC<HabitsPageProps> = ({
       </header>
 
       {/* Toolbar: Segmented view switch + date selector */}
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex rounded-lg border border-[#222228] bg-[#0e0e11] p-1">
+      <div className="mt-5 flex flex-col gap-3 sm:mt-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
+        <div className="flex w-full rounded-lg border border-white/[0.08] bg-[#0d0d11]/80 p-1 backdrop-blur-md sm:w-auto">
           <button
             type="button"
             onClick={() => setViewMode('today')}
-            className={`min-h-[36px] rounded-md px-4 text-sm font-medium transition-colors whitespace-nowrap ${
+            className={`min-h-[40px] flex-1 rounded-md px-4 text-sm font-medium transition-colors whitespace-nowrap sm:min-h-[36px] sm:flex-none ${
               viewMode === 'today' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-zinc-100'
             }`}
           >
@@ -212,7 +212,7 @@ export const HabitsPage: React.FC<HabitsPageProps> = ({
           <button
             type="button"
             onClick={() => setViewMode('history')}
-            className={`min-h-[36px] rounded-md px-4 text-sm font-medium transition-colors whitespace-nowrap ${
+            className={`min-h-[40px] flex-1 rounded-md px-4 text-sm font-medium transition-colors whitespace-nowrap sm:min-h-[36px] sm:flex-none ${
               viewMode === 'history' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-zinc-100'
             }`}
           >
@@ -221,12 +221,12 @@ export const HabitsPage: React.FC<HabitsPageProps> = ({
         </div>
 
         {viewMode === 'today' && (
-          <div className="flex items-center gap-2">
+          <div className="flex w-full items-center gap-2 sm:w-auto">
             <button
               type="button"
               onClick={() => setSelectedDate((d) => shiftDate(d, -1))}
               aria-label="اليوم السابق"
-              className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#222228] bg-[#0e0e11] text-zinc-300 transition-colors hover:border-zinc-700 hover:text-white"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[#0d0d11]/80 text-zinc-200 backdrop-blur-md transition-colors hover:border-zinc-600 hover:text-white"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -235,13 +235,13 @@ export const HabitsPage: React.FC<HabitsPageProps> = ({
               dir="ltr"
               value={selectedDate}
               onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
-              className="h-10 rounded-lg border border-[#222228] bg-[#0e0e11] px-3 text-sm font-mono tabular-nums text-zinc-200 focus:border-red-600 focus:outline-none"
+              className="h-10 min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-[#0d0d11]/80 px-3 text-sm font-mono tabular-nums text-zinc-200 backdrop-blur-md focus:border-red-600 focus:outline-none sm:flex-none"
             />
             <button
               type="button"
               onClick={() => setSelectedDate((d) => shiftDate(d, 1))}
               aria-label="اليوم التالي"
-              className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#222228] bg-[#0e0e11] text-zinc-300 transition-colors hover:border-zinc-700 hover:text-white"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[#0d0d11]/80 text-zinc-200 backdrop-blur-md transition-colors hover:border-zinc-600 hover:text-white"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -249,7 +249,7 @@ export const HabitsPage: React.FC<HabitsPageProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedDate(todayStr)}
-                className="min-h-[40px] rounded-lg border border-[#222228] px-3 text-xs font-medium text-zinc-300 transition-colors hover:text-white whitespace-nowrap"
+                className="min-h-[40px] shrink-0 rounded-lg border border-white/[0.08] bg-[#0d0d11]/80 px-3 text-xs font-medium text-zinc-200 backdrop-blur-md transition-colors hover:text-white whitespace-nowrap"
               >
                 اليوم
               </button>
@@ -262,7 +262,7 @@ export const HabitsPage: React.FC<HabitsPageProps> = ({
       {formOpen && (
         <form
           onSubmit={handleSubmit}
-          className="mt-6 space-y-5 rounded-xl border border-[#222228] bg-[#111114] p-6"
+          className="mt-6 space-y-5 rounded-xl border border-white/[0.09] bg-[#101014]/88 p-4 backdrop-blur-lg sm:p-6"
         >
           <div className="flex items-center justify-between border-b border-[#222228] pb-3">
             <h2 className="text-base font-semibold text-[#f5f5f4]">
@@ -403,22 +403,22 @@ export const HabitsPage: React.FC<HabitsPageProps> = ({
         {loading ? (
           <div className="space-y-3">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="h-16 animate-pulse rounded-xl border border-[#1d1d22] bg-[#111114]" />
+              <div key={i} className="h-16 animate-pulse rounded-xl border border-white/[0.07] bg-[#0e0e12]/70 backdrop-blur-md" />
             ))}
           </div>
         ) : viewMode === 'today' ? (
           habits.length === 0 ? (
-            <div className="rounded-xl border border-[#1d1d22] bg-[#0e0e11] px-6 py-16 text-center">
+            <div className="rounded-xl border border-white/[0.08] bg-[#0d0d11]/80 px-5 py-16 text-center backdrop-blur-md">
               <p className="text-base font-medium text-zinc-200">لا توجد عادات بعد.</p>
               <p className="mt-2 text-sm text-zinc-500">أضف أول عادة لتبدأ تتبع يومك بوضوح.</p>
             </div>
           ) : scheduledForDate.length === 0 ? (
-            <div className="rounded-xl border border-[#1d1d22] bg-[#0e0e11] px-6 py-14 text-center">
+            <div className="rounded-xl border border-white/[0.08] bg-[#0d0d11]/80 px-5 py-14 text-center backdrop-blur-md">
               <p className="text-base font-medium text-zinc-200">لا توجد عادات مجدولة لهذا اليوم.</p>
               <p className="mt-2 text-sm text-zinc-500">اختر يوماً آخر أو عدّل أيام تكرار عاداتك.</p>
             </div>
           ) : (
-            <ul className="divide-y divide-[#1d1d22] rounded-xl border border-[#1d1d22] bg-[#0e0e11]">
+            <ul className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.08] bg-[#0d0d11]/82 backdrop-blur-md">
               {scheduledForDate.map((habit) => {
                 const done = completionSet.has(`${habit.id}::${selectedDate}`);
                 const freqText =
@@ -428,7 +428,7 @@ export const HabitsPage: React.FC<HabitsPageProps> = ({
                 return (
                   <li
                     key={habit.id}
-                    className="flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-white/[0.02]"
+                    className="flex items-center justify-between gap-2.5 px-4 py-3.5 transition-colors hover:bg-white/[0.03] sm:gap-4 sm:px-5 sm:py-4"
                   >
                     <button
                       type="button"
@@ -491,15 +491,15 @@ export const HabitsPage: React.FC<HabitsPageProps> = ({
             </ul>
           )
         ) : historyByDate.length === 0 ? (
-          <div className="rounded-xl border border-[#1d1d22] bg-[#0e0e11] px-6 py-16 text-center">
+          <div className="rounded-xl border border-white/[0.08] bg-[#0d0d11]/80 px-5 py-16 text-center backdrop-blur-md">
             <p className="text-base font-medium text-zinc-200">لم يتم تسجيل أي إنجاز بعد.</p>
             <p className="mt-2 text-sm text-zinc-500">ستظهر السجلات السابقة هنا فور إكمال أي عادة.</p>
           </div>
         ) : (
           <div className="space-y-4">
             {historyByDate.map(([dateStr, records]) => (
-              <div key={dateStr} className="rounded-xl border border-[#1d1d22] bg-[#0e0e11] px-5 py-4">
-                <div className="flex items-center justify-between border-b border-[#1d1d22] pb-2.5">
+              <div key={dateStr} className="rounded-xl border border-white/[0.08] bg-[#0d0d11]/82 px-4 py-4 backdrop-blur-md sm:px-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-2.5">
                   <span className="text-sm font-semibold text-zinc-100">{formatArabicDate(dateStr)}</span>
                   <span className="text-xs font-mono tabular-nums text-zinc-400">
                     {formatShortDate(dateStr)} · {records.length}
@@ -527,9 +527,9 @@ export const HabitsPage: React.FC<HabitsPageProps> = ({
 
       {/* Show all habits outside today's schedule so user can always manage/edit them */}
       {viewMode === 'today' && habits.length > scheduledForDate.length && (
-        <section className="mt-10 border-t border-[#1d1d22] pt-6">
+        <section className="mt-10 border-t border-white/[0.08] pt-6">
           <h2 className="text-sm font-medium text-zinc-400">عادات غير مجدولة في هذا اليوم</h2>
-          <ul className="mt-3 divide-y divide-[#1d1d22] rounded-xl border border-[#1d1d22] bg-[#0b0b0d]">
+          <ul className="mt-3 divide-y divide-white/[0.06] rounded-xl border border-white/[0.08] bg-[#0b0b0f]/75 backdrop-blur-md">
             {habits
               .filter((h) => !isHabitScheduledOn(h, selectedDate))
               .map((habit) => (

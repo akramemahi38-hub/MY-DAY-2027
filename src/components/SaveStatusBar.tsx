@@ -17,12 +17,12 @@ export const SaveStatusBar: React.FC<SaveStatusBarProps> = ({ status, message, o
   return (
     <div
       role={isError ? 'alert' : 'status'}
-      className={`fixed bottom-5 left-5 z-50 flex max-w-md items-center gap-3 rounded-xl border px-4 py-3 text-sm shadow-2xl transition-opacity ${
+      className={`fixed right-4 bottom-4 left-4 z-50 flex items-center gap-3 rounded-xl border px-4 py-3 text-sm backdrop-blur-xl shadow-2xl transition-opacity sm:right-auto sm:bottom-5 sm:left-5 sm:max-w-md ${
         isError
-          ? 'border-red-900/70 bg-[#1a0b0d] text-red-200'
+          ? 'border-red-900/70 bg-[#1a0b0d]/92 text-red-200'
           : isSaved
-          ? 'border-zinc-700/80 bg-[#141418] text-zinc-100'
-          : 'border-zinc-800 bg-[#111114] text-zinc-300'
+          ? 'border-white/[0.12] bg-[#121217]/92 text-zinc-100'
+          : 'border-white/[0.08] bg-[#0e0e12]/92 text-zinc-300'
       }`}
     >
       {status === 'saving' && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-red-500" />}

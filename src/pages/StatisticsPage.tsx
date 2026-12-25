@@ -161,15 +161,15 @@ export const StatisticsPage: React.FC<StatisticsPageProps> = ({
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 lg:py-12">
-        <div className="h-32 animate-pulse rounded-xl border border-[#1d1d22] bg-[#111114]" />
+      <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-12">
+        <div className="h-32 animate-pulse rounded-xl border border-white/[0.07] bg-[#0e0e12]/70 backdrop-blur-md" />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 lg:py-12">
-      <header className="border-b border-[#1d1d22] pb-6">
+    <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-12">
+      <header className="border-b border-white/[0.08] pb-5 sm:pb-6">
         <h1 className="text-2xl font-semibold text-[#f5f5f4] sm:text-3xl">الإحصائيات</h1>
         <p className="mt-1.5 text-sm text-zinc-400">
           جميع المؤشرات محسوبة حصرياً من السجلات الفعلية المحفوظة في Firebase.
@@ -177,17 +177,17 @@ export const StatisticsPage: React.FC<StatisticsPageProps> = ({
       </header>
 
       {!hasAnyData ? (
-        <div className="mt-10 rounded-xl border border-[#1d1d22] bg-[#0e0e11] px-6 py-20 text-center">
+        <div className="mt-8 rounded-xl border border-white/[0.08] bg-[#0d0d11]/80 px-5 py-20 text-center backdrop-blur-md sm:mt-10">
           <p className="text-base font-medium text-zinc-200">لا توجد بيانات كافية بعد لعرض الإحصائيات.</p>
           <p className="mt-2 text-sm text-zinc-500">
             أكمل عادة يومية أو أنهِ تمريناً حقيقياً وستظهر الإحصائيات الفعلية هنا تلقائياً.
           </p>
         </div>
       ) : (
-        <div className="mt-8 space-y-8">
+        <div className="mt-6 space-y-6 sm:mt-8 sm:space-y-8">
           {/* Core Real Metrics Row */}
-          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-xl border border-[#1f1f26] bg-[#0e0e11] p-5">
+          <section className="grid grid-cols-1 gap-3.5 min-[420px]:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+            <div className="rounded-xl border border-white/[0.08] bg-[#0d0d11]/82 p-4 backdrop-blur-md sm:p-5">
               <p className="text-xs text-zinc-400">إنجاز العادات اليوم</p>
               <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-white">
                 {dailyStats.pct !== null ? `${dailyStats.pct}%` : '—'}
@@ -197,7 +197,7 @@ export const StatisticsPage: React.FC<StatisticsPageProps> = ({
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#1f1f26] bg-[#0e0e11] p-5">
+            <div className="rounded-xl border border-white/[0.08] bg-[#0d0d11]/82 p-4 backdrop-blur-md sm:p-5">
               <p className="text-xs text-zinc-400">آخر 7 أيام (العادات)</p>
               <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-white">
                 {weeklyStats.pct !== null ? `${weeklyStats.pct}%` : '—'}
@@ -207,7 +207,7 @@ export const StatisticsPage: React.FC<StatisticsPageProps> = ({
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#1f1f26] bg-[#0e0e11] p-5">
+            <div className="rounded-xl border border-white/[0.08] bg-[#0d0d11]/82 p-4 backdrop-blur-md sm:p-5">
               <p className="text-xs text-zinc-400">التمارين المكتملة</p>
               <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-white">
                 {completedSessions.length}
@@ -217,7 +217,7 @@ export const StatisticsPage: React.FC<StatisticsPageProps> = ({
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#1f1f26] bg-[#0e0e11] p-5">
+            <div className="rounded-xl border border-white/[0.08] bg-[#0d0d11]/82 p-4 backdrop-blur-md sm:p-5">
               <p className="text-xs text-zinc-400">إجمالي المجموعات المكتملة</p>
               <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-white">
                 {verifiedLogs.length}
@@ -229,18 +229,18 @@ export const StatisticsPage: React.FC<StatisticsPageProps> = ({
           </section>
 
           {/* 7-Day Habits Completion Bar Chart */}
-          <section className="rounded-xl border border-[#1f1f26] bg-[#0e0e11] p-6">
+          <section className="rounded-xl border border-white/[0.08] bg-[#0d0d11]/82 p-4 backdrop-blur-md sm:p-6">
             <h2 className="text-sm font-semibold text-white">إنجاز العادات خلال آخر 7 أيام</h2>
             {!hasHabitData ? (
               <p className="py-10 text-center text-sm text-zinc-500">لم يتم تسجيل إنجازات عادات بعد.</p>
             ) : (
-              <div className="mt-6 grid grid-cols-7 items-end gap-3 h-40">
+              <div className="mt-6 grid h-40 grid-cols-7 items-end gap-1.5 sm:gap-3">
                 {last7DaysHabits.map((day) => (
                   <div key={day.dateStr} className="flex h-full flex-col items-center justify-end gap-2">
-                    <span className="font-mono text-[11px] tabular-nums text-zinc-400">
+                    <span className="font-mono text-[10px] tabular-nums text-zinc-400 sm:text-[11px]">
                       {day.scheduled > 0 ? `${day.done}/${day.scheduled}` : '—'}
                     </span>
-                    <div className="relative flex w-full max-w-[36px] flex-1 items-end overflow-hidden rounded-md bg-[#18181d]">
+                    <div className="relative flex w-full max-w-[36px] flex-1 items-end overflow-hidden rounded-md bg-white/[0.06]">
                       {day.scheduled > 0 && (
                         <div
                           className="w-full rounded-md bg-red-600 transition-all duration-300"
@@ -248,7 +248,7 @@ export const StatisticsPage: React.FC<StatisticsPageProps> = ({
                         />
                       )}
                     </div>
-                    <span className="text-xs text-zinc-400">{day.dayLabel}</span>
+                    <span className="truncate max-w-full text-[10px] text-zinc-400 sm:text-xs">{day.dayLabel}</span>
                   </div>
                 ))}
               </div>
@@ -256,14 +256,14 @@ export const StatisticsPage: React.FC<StatisticsPageProps> = ({
           </section>
 
           {/* Exercise Performance Progress */}
-          <section className="rounded-xl border border-[#1f1f26] bg-[#0e0e11] p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <section className="rounded-xl border border-white/[0.08] bg-[#0d0d11]/82 p-4 backdrop-blur-md sm:p-6">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
               <h2 className="text-sm font-semibold text-white">تطور أداء التمارين</h2>
               {loggedExerciseNames.length > 0 && (
                 <select
                   value={activeExName}
                   onChange={(e) => setSelectedExercise(e.target.value)}
-                  className="h-9 rounded-lg border border-[#27272e] bg-[#080809] px-3 text-xs text-zinc-200 focus:border-red-600 focus:outline-none"
+                  className="h-9 w-full max-w-full rounded-lg border border-white/[0.1] bg-[#080809]/90 px-3 text-xs text-zinc-200 focus:border-red-600 focus:outline-none sm:w-auto"
                 >
                   {loggedExerciseNames.map((n) => (
                     <option key={n} value={n}>
@@ -304,13 +304,13 @@ export const StatisticsPage: React.FC<StatisticsPageProps> = ({
           </section>
 
           {/* 28-Day Real Consistency Matrix */}
-          <section className="rounded-xl border border-[#1f1f26] bg-[#0e0e11] p-6">
+          <section className="rounded-xl border border-white/[0.08] bg-[#0d0d11]/82 p-4 backdrop-blur-md sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-white">الاستمرارية خلال آخر 28 يوماً</h2>
               <span className="text-xs text-zinc-500">اللون الأحمر يشير إلى يوم فيه إنجاز فعلي مسجل</span>
             </div>
 
-            <div className="mt-5 grid grid-cols-7 gap-2 sm:grid-cols-14">
+            <div className="mt-5 grid grid-cols-7 gap-1.5 sm:grid-cols-14 sm:gap-2">
               {consistencyDays.map((day) => {
                 const activity = day.habitDone + day.workouts;
                 const tone =

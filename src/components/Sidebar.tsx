@@ -34,9 +34,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   hasActiveWorkout,
 }) => {
   const content = (
-    <div className="flex h-full flex-col justify-between bg-[#0c0c0e] border-l border-[#1d1d22]">
+    <div className="flex h-full flex-col justify-between overflow-y-auto bg-[#0a0a0d]/88 backdrop-blur-xl border-l border-white/[0.07]">
       <div>
-        <div className="flex items-center justify-between px-6 py-7">
+        <div className="flex items-center justify-between px-5 py-6 sm:px-6 sm:py-7">
           <button
             type="button"
             onClick={() => {

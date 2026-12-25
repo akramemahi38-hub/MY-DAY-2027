@@ -190,8 +190,8 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
   };
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-5 py-8 sm:px-8 lg:py-12">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[#1d1d22] pb-6">
+    <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-12">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5 sm:pb-6">
         <div>
           <h1 className="text-2xl font-semibold text-[#f5f5f4] sm:text-3xl">البرامج التدريبية</h1>
           <p className="mt-1.5 text-sm text-zinc-400">
@@ -216,7 +216,7 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
         {routineFormOpen && (
           <form
             onSubmit={handleRoutineSubmit}
-            className="space-y-4 rounded-xl border border-[#222228] bg-[#111114] p-6"
+            className="space-y-4 rounded-xl border border-white/[0.09] bg-[#101014]/88 p-4 backdrop-blur-lg sm:p-6"
           >
             <div className="flex items-center justify-between border-b border-[#222228] pb-3">
               <h2 className="text-base font-semibold text-white">
@@ -282,9 +282,9 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
         )}
 
         {loading ? (
-          <div className="h-28 animate-pulse rounded-xl border border-[#1d1d22] bg-[#111114]" />
+          <div className="h-28 animate-pulse rounded-xl border border-white/[0.07] bg-[#0e0e12]/70 backdrop-blur-md" />
         ) : routines.length === 0 ? (
-          <div className="rounded-xl border border-[#1d1d22] bg-[#0e0e11] px-6 py-16 text-center">
+          <div className="rounded-xl border border-white/[0.08] bg-[#0d0d11]/80 px-5 py-16 text-center backdrop-blur-md">
             <p className="text-base font-medium text-zinc-200">لا توجد برامج تدريبية بعد.</p>
             <p className="mt-2 text-sm text-zinc-500">أنشئ برنامجك الأول وأضف التمارين التي تناسبك.</p>
           </div>
@@ -297,9 +297,9 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
               return (
                 <section
                   key={routine.id}
-                  className="rounded-xl border border-[#1f1f26] bg-[#0e0e11] p-5 sm:p-6"
+                  className="rounded-xl border border-white/[0.08] bg-[#0d0d11]/82 p-4 backdrop-blur-md sm:p-6"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#1d1d22] pb-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.07] pb-4 sm:gap-4">
                     <div className="min-w-0">
                       <h2 className="text-lg font-semibold text-white">{routine.name}</h2>
                       <p className="mt-1 text-xs text-zinc-500">
@@ -361,7 +361,7 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
                   {isAddingHere && (
                     <form
                       onSubmit={handleExerciseSubmit}
-                      className="mt-5 space-y-4 rounded-xl border border-[#27272e] bg-[#141418] p-5"
+                      className="mt-5 space-y-4 rounded-xl border border-white/[0.09] bg-[#131318]/90 p-4 backdrop-blur-md sm:p-5"
                     >
                       <div className="flex items-center justify-between border-b border-[#222228] pb-2.5">
                         <h3 className="text-sm font-semibold text-white">
@@ -455,7 +455,7 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
                       {exType === 'reps' ? (
                         <div>
                           <p className="mb-2 text-xs text-zinc-400">التكرارات المستهدفة لكل مجموعة</p>
-                          <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
+                          <div className="grid grid-cols-2 gap-2.5 min-[420px]:grid-cols-3 sm:grid-cols-6">
                             {exRepsList.slice(0, exSetsCount).map((val, idx) => (
                               <div key={idx}>
                                 <label className="mb-1 block text-[11px] text-zinc-500">مجموعة {idx + 1}</label>
@@ -524,9 +524,9 @@ export const WorkoutsPage: React.FC<WorkoutsPageProps> = ({
                   {list.length === 0 ? (
                     <p className="pt-5 text-sm text-zinc-500">لا توجد تمارين في هذا البرنامج بعد.</p>
                   ) : (
-                    <ul className="mt-4 divide-y divide-[#1d1d22]">
+                    <ul className="mt-4 divide-y divide-white/[0.06]">
                       {list.map((ex, idx) => (
-                        <li key={ex.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+                        <li key={ex.id} className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between">
                           <div className="min-w-0 flex-1">
                             <p className="text-sm font-medium text-zinc-100">
                               <span className="ml-2 font-mono text-xs tabular-nums text-zinc-500">{idx + 1}.</span>

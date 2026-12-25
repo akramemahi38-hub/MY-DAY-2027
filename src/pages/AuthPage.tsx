@@ -129,24 +129,20 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   }
 
   return (
-    <section className="relative flex min-h-[calc(100dvh-4rem)] w-full flex-col items-center justify-center px-5 py-12 lg:min-h-dvh">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute top-1/2 left-1/2 h-[380px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-red-700/[0.06] blur-[120px]" />
-      </div>
-
+    <section className="relative flex min-h-[calc(100dvh-3.5rem)] w-full flex-col items-center justify-center px-4 py-8 sm:px-6 sm:py-12 lg:min-h-dvh">
       <div className="relative w-full max-w-md">
         {user && (
           <button
             type="button"
             onClick={onBackHome}
-            className="mb-6 inline-flex items-center gap-2 text-sm text-zinc-400 transition-colors hover:text-white"
+            className="mb-5 inline-flex min-h-[40px] items-center gap-2 text-sm text-zinc-300 transition-colors hover:text-white"
           >
             <ArrowRight className="h-4 w-4" />
             العودة إلى الرئيسية
           </button>
         )}
 
-        <div className="rounded-2xl border border-[#222228] bg-[#0e0e11] p-7 shadow-2xl sm:p-8">
+        <div className="rounded-2xl border border-white/[0.1] bg-[#0d0d11]/82 p-5 backdrop-blur-xl shadow-[0_24px_80px_rgba(0,0,0,0.68)] sm:p-8">
           <div className="text-center">
             <p
               dir="ltr"
