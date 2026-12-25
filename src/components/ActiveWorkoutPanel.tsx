@@ -114,7 +114,7 @@ export const ActiveWorkoutPanel: React.FC<ActiveWorkoutPanelProps> = ({
     return () => window.clearInterval(id);
   }, [paused]);
 
-  // Periodically sync elapsed seconds to Supabase (every 15 seconds) so refresh restores close to exact time
+  // Periodically sync elapsed seconds to Firebase (every 15 seconds) so refresh restores close to exact time
   useEffect(() => {
     if (paused) return;
     const id = window.setInterval(() => {
